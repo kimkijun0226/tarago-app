@@ -5,7 +5,7 @@ import type { SubwayTimetable } from '../api/get-subway-station';
 import { terminatesAtStation } from './subway-direction';
 
 /**
- * 전역 안내는 원문으로 유지하고 그 외에는 제공된 도착 예정 초를 분·초로 표시한다.
+ * 전역 안내는 남은 시간 뒤에 원문을 붙이고 그 외에는 제공된 도착 예정 초를 분·초로 표시한다.
  * @param arrival 서버가 정규화한 열차 도착정보.
  * @param now 현재 시각의 Unix 밀리초. 운행 종료 판단에 사용할 정보 시각을 비교한다.
  * @param elapsed 서버 목록을 조회한 뒤 경과한 초.
@@ -26,8 +26,12 @@ export function getArrivalTime(arrival: SubwayArrival, now: number, elapsed: num
   if (
     message &&
     (['3', '4', '5'].includes(arrival.arrivalCode) || /^전역\s*(진입|도착|출발)$/.test(message))
-  )
-    return { text: message, stale };
+  ) {
+    const seconds = Math.floor((arrival.etaSeconds ?? 0) - elapsed);
+    // 즐겨찾기와 같은 남은 시간을 함께 보여 준다. 좁은 카드에서 잘려도 시간이 남도록 앞에 둔다.
+    const left = seconds > 0 ? `${seconds >= 60 ? `${Math.floor(seconds / 60)}분 ` : ''}${seconds % 60}초 · ` : '';
+    return { text: `${left}${message}`, stale };
+  }
   if (arrival.etaSeconds === null || !Number.isFinite(arrival.etaSeconds))
     return { text: '', stale };
 
@@ -75,12 +79,26 @@ export function getScheduledArrivals(
 export function isUsableSubwayArrival(train: SubwayArrival, fetchedAt: number, now: number) {
   const age = (now - fetchedAt) / 1000;
   if (!Number.isFinite(age) || age < -30 || age >= 90 || train.arrivalCode === '2') return false;
+  const estimated = train.etaSource === 'estimated' && !['0', '1'].includes(train.arrivalCode);
   const receipt = Date.parse((train.etaSource === 'estimated'
     ? train.etaPositionReceivedAt : train.receivedAt) ?? '');
-  if (train.etaSource !== 'schedule' && Number.isFinite(receipt) && now - receipt > 120_000) return false;
+  const receiptAge = now - receipt;
+  // 서버가 열차 위치를 3분마다 갱신하므로 예측은 그동안 유지한다. 짧게 자르면 시간표와 번갈아 표시된다.
+  if (train.etaSource !== 'schedule' && Number.isFinite(receipt) && receiptAge > (estimated ? 195_000 : 120_000)) return false;
+  // 서버 예측의 하한은 15초다. 오래된 위치에서 나온 하한값은 이미 지나간 열차일 수 있다.
+  if (estimated && receiptAge > 60_000 && train.etaSeconds !== null && train.etaSeconds <= 15) return false;
   if (train.arrivalCode === '0' || train.arrivalCode === '1') return age < 30;
   return train.etaSeconds !== null && Number.isFinite(train.etaSeconds) &&
     train.etaSeconds > 0 && train.etaSeconds >= Math.max(0, age) - 15;
+}
+
+/** 공식 실시간, 열차 위치 예측, 시간표 순으로 하나의 근거만 고른다. 지도·즐겨찾기·알림이 함께 쓴다. */
+export function preferredSubwayArrivals(live: SubwayArrival[], scheduled: SubwayArrival[]) {
+  const official = live.filter((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule');
+  if (official.length) return official;
+  const estimated = live.filter((train) => train.etaSource === 'estimated');
+  if (estimated.length) return estimated;
+  return scheduled.length ? scheduled : live;
 }
 
 /** 같은 방면의 일반·급행 후보를 실제 도착시간, 없으면 남은 역 수 순으로 정렬한다. */

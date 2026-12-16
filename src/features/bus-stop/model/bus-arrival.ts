@@ -63,6 +63,20 @@ export function formatRemainingStops(remainingStops: number | null) {
 }
 
 /**
+ * 응답을 받은 뒤 흐른 시간을 남은 시간에서 뺀다. 지도와 즐겨찾기가 같은 기준을 쓴다.
+ * 지나간 차량과 90초 넘게 갱신되지 않은 실시간 값은 null로 바꿔 다음 차량이 앞에 오게 한다.
+ */
+export function ageBusArrivals(arrivals: BusArrival[], observedAt: number, now: number): BusArrival[] {
+  const age = Math.max(0, now - observedAt) / 1_000;
+  return arrivals.map((arrival) => {
+    if (arrival.etaSeconds === null) return arrival;
+    const remaining = arrival.etaSeconds - age;
+    const expired = age >= 90 && arrival.etaSource !== 'schedule_estimate';
+    return { ...arrival, etaSeconds: expired || remaining < -15 ? null : Math.max(0, remaining) };
+  });
+}
+
+/**
  * 같은 노선의 차량을 묶고 가장 가까운 두 대만 도착 순서로 남긴다.
  *
  * 서버 응답은 차량 단위이므로 그대로 렌더링하면 같은 버스 번호가

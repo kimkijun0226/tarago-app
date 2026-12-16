@@ -37,8 +37,7 @@ export function useWidgetArrival(item: WidgetTarget) {
   const needsSchedule =
     item.transport === 'subway' &&
     !subway.isPending &&
-    !getFavoriteLiveTrains(item, liveTrains, Date.parse(subway.data?.fetchedAt ?? ''), now, line)
-      .some((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule');
+    !getFavoriteLiveTrains(item, liveTrains, Date.parse(subway.data?.fetchedAt ?? ''), now, line).length;
   const day = new Date(now + 6 * 3_600_000).getUTCDay();
   const timetable = useSubwayTimetable(
     item.transport === 'subway' ? item.stationName : '',

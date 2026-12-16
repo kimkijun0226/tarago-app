@@ -30,7 +30,10 @@ export function mergeBusArrivals(
   }
   if (enrichedAt >= observedAt) {
     for (const [key, rows] of byRoute) {
-      if (!groups.has(key)) groups.set(key, rows);
+      // 같은 노선을 다른 공급자가 이미 제공했다면 같은 차량이 두 번 표시된다.
+      const duplicate = official.some((row) => row.routeId === rows[0].routeId &&
+        row.routeSource?.provider !== rows[0].routeSource?.provider);
+      if (!groups.has(key) && !duplicate) groups.set(key, rows);
     }
   }
   // Completion time includes enrichment latency and must never add time to an ETA.

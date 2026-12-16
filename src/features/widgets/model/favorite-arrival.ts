@@ -1,5 +1,5 @@
 import { LINE_COLORS } from '@/features/subway/model/subway-line-colors';
-import { getBusRouteBadge } from '@/features/bus-stop/model/bus-arrival';
+import { ageBusArrivals, getBusRouteBadge } from '@/features/bus-stop/model/bus-arrival';
 import type { BusArrival } from '@/features/bus-stop/api/get-bus-arrivals';
 import type { SubwayArrival, SubwayArrivals } from '@/features/subway/api/get-subway-arrivals';
 import type { SubwayStationLine, SubwayTimetable } from '@/features/subway/api/get-subway-station';
@@ -15,6 +15,7 @@ import {
   getScheduledDepartureAt,
   getUpcomingTrains,
   isUsableSubwayArrival,
+  preferredSubwayArrivals,
 } from '@/features/subway/model/subway-arrival-display';
 import type { WidgetTarget } from './widget-configuration';
 
@@ -74,18 +75,12 @@ export function buildFavoriteArrival(
   // 응답을 받은 순간에는 API의 ETA를 그대로 표시하고 이후 경과 시간만 뺀다.
   const eta = (seconds: number, fetchedAt: number, qualifier = '') => {
     const left = seconds - Math.max(0, now - fetchedAt) / 1000;
-    const maxAge = qualifier.includes('배차') ? 86_400_000 : 90_000;
-    if (now - fetchedAt < maxAge && left >= -15) remainingSeconds = Math.max(0, left);
-    return now - fetchedAt >= maxAge
-      ? '—'
-      : left < -15
-        ? '—'
-        : left <= 60
-          ? `${qualifier}곧 도착`
-          : `${qualifier}${Math.ceil(left / 60)}분`;
+    if (now - fetchedAt >= 90_000 || left < -15) return '—';
+    remainingSeconds = Math.max(0, left);
+    return left <= 60 ? `${qualifier}곧 도착` : `${qualifier}${Math.ceil(left / 60)}분`;
   };
   if (item.transport === 'bus' && bus.data !== undefined) {
-    const arrivals = (bus.data ?? [])
+    const arrivals = ageBusArrivals(bus.data, bus.dataUpdatedAt, now)
       .filter(
         (arrival) =>
           arrival.routeId === item.routeId &&
@@ -101,7 +96,7 @@ export function buildFavoriteArrival(
       if (first.etaSeconds !== null)
         time = eta(
           first.etaSeconds,
-          bus.dataUpdatedAt,
+          now,
           first.etaSource === 'schedule_estimate'
             ? '배차 기준 예상 '
             : first.etaSource
@@ -135,7 +130,7 @@ export function buildFavoriteArrival(
           ? now >= departure
             ? '—'
             : '운행 종료'
-          : `첫차 출발 전\n${date} ${clock}\n${first.departureStopName ?? '기점'} 출발 예정`;
+          : now >= departure ? '—' : `첫차 출발 전\n${date} ${clock}\n${first.departureStopName ?? '기점'} 출발 예정`;
       } else {
         time = first.serviceEnded && !first.scheduleError ? '운행 종료' : '—';
       }
@@ -149,15 +144,14 @@ export function buildFavoriteArrival(
     const liveFetchedAt = Date.parse(subway.data?.fetchedAt ?? '');
     const trains = getFavoriteLiveTrains(item, source, liveFetchedAt, now, line);
     const fallback =
-      !trains.some((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule') && timetable
+      !trains.length && timetable
         ? getUpcomingTrains(
             getScheduledArrivals(normalized.scheduled, item.lineId, item.title, now, item.stationName).filter(
               (train) => matchesFavoriteSubwayTrain(item, selectedDirection, train),
             ),
           )
         : [];
-    const official = trains.find((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule');
-    const first = official ?? fallback[0] ?? trains[0];
+    const first = preferredSubwayArrivals(trains, fallback)[0];
     if (!first && timetable && !timetable.stale) {
       const matching = normalized.scheduled
         .filter((entry) => selectedDirection === 'all' || entry.direction === selectedDirection)

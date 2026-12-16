@@ -1,7 +1,7 @@
 /** @fileoverview 정류장 도착 Query의 폴링·재시도와 폐쇄 정류장의 지도 캐시 제거를 관리한다. */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useIsFocused } from 'expo-router';
 import { isAxiosError, isCancel } from 'axios';
 import { mergeBusArrivals } from './merge-bus-arrivals';
@@ -11,6 +11,19 @@ import { getBusArrivals } from '@/features/bus-stop/api/get-bus-arrivals';
 
 /** 화면 도착정보의 자동 갱신 주기다. 새로고침 버튼도 같은 값을 표시한다. */
 export const BUS_ARRIVALS_REFRESH_INTERVAL = 15_000;
+
+/** 공식 목록과 보완 조회가 같은 시점에 갱신되게 설정을 공유한다. 화면을 옮긴 직후에는 방금 받은 값을 이어 쓴다. */
+const LIVE_QUERY = {
+  staleTime: 5_000,
+  retry: false,
+  refetchOnWindowFocus: 'always',
+  refetchOnReconnect: 'always',
+  refetchInterval: ({ state }: { state: { error: Error | null } }) =>
+    isAxiosError(state.error) && state.error.response?.status === 410
+      ? false
+      : BUS_ARRIVALS_REFRESH_INTERVAL,
+  refetchIntervalInBackground: false,
+} as const;
 
 /**
  * 선택한 정류장의 차량별 도착 정보를 서버 상태로 관리한다.
@@ -25,35 +38,20 @@ export function useBusArrivals(stationId: string, enabled = true, routeId?: stri
   const client = useQueryClient();
   const focused = useIsFocused();
 
-  const enrichedKey = ['bus-stops', stationId, 'arrivals-enriched', routeId] as const;
-  const enriched = useQuery({
-    queryKey: enrichedKey,
-    queryFn: ({ signal }) => getBusArrivals({ stationId, signal, routeId }),
-    enabled: false,
-  });
+  const active = Boolean(stationId) && enabled && focused;
   const official = useQuery({
-    queryKey: ['bus-stops', stationId, 'arrivals', routeId],
-    queryFn: async ({ signal }) => {
-      const officialRequest = getBusArrivals({ stationId, signal, officialOnly: true });
-      void client.fetchQuery({
-        queryKey: enrichedKey,
-        queryFn: ({ signal: enrichmentSignal }) => getBusArrivals({ stationId, signal: enrichmentSignal, routeId }),
-        retry: false,
-      }).catch(() => {
-        // The official query owns the user-facing status.
-      });
-      return officialRequest;
-    },
-    enabled: Boolean(stationId) && enabled && focused,
-    staleTime: 0,
-    retry: false,
-    refetchOnWindowFocus: 'always',
-    refetchOnReconnect: 'always',
-    refetchInterval: ({ state }) =>
-      isAxiosError(state.error) && state.error.response?.status === 410
-        ? false
-        : BUS_ARRIVALS_REFRESH_INTERVAL,
-    refetchIntervalInBackground: false,
+    // 공식 목록은 노선과 무관하므로 지도·즐겨찾기·알림이 같은 응답과 수신 시각을 공유한다.
+    queryKey: ['bus-stops', stationId, 'arrivals'],
+    queryFn: ({ signal }) => getBusArrivals({ stationId, signal, officialOnly: true }),
+    enabled: active,
+    ...LIVE_QUERY,
+  });
+  const closed = isAxiosError(official.error) && official.error.response?.status === 410;
+  const enriched = useQuery({
+    queryKey: ['bus-stops', stationId, 'arrivals-enriched', routeId],
+    queryFn: ({ signal }) => getBusArrivals({ stationId, signal, routeId }),
+    enabled: active && !closed,
+    ...LIVE_QUERY,
   });
 
   useEffect(() => {
@@ -61,10 +59,9 @@ export function useBusArrivals(stationId: string, enabled = true, routeId?: stri
     client.setQueriesData<BusStop[]>({ queryKey: ['bus-stops', 'tile'] }, (stops) =>
       stops?.filter((stop) => stop.id !== stationId),
     );
-    void client.cancelQueries({ queryKey: ['bus-stops', stationId, 'arrivals-enriched', routeId], exact: true });
-  }, [client, official.error, routeId, stationId]);
+    void client.cancelQueries({ queryKey: ['bus-stops', stationId, 'arrivals-enriched'] });
+  }, [client, official.error, stationId]);
 
-  const closed = isAxiosError(official.error) && official.error.response?.status === 410;
   const fallback = useMemo(() => enriched.isError ||
       (official.isError && enriched.dataUpdatedAt < official.dataUpdatedAt)
     ? enriched.data?.filter((arrival) => arrival.etaSeconds === null || arrival.etaSource)
@@ -72,8 +69,15 @@ export function useBusArrivals(stationId: string, enabled = true, routeId?: stri
   const merged = useMemo(() => closed ? undefined : mergeBusArrivals(
     official.isError ? undefined : official.data, official.dataUpdatedAt, fallback, enriched.dataUpdatedAt,
   ), [closed, official.isError, official.data, official.dataUpdatedAt, fallback, enriched.dataUpdatedAt]);
+  const { refetch: refetchOfficial } = official;
+  const { refetch: refetchEnriched } = enriched;
+  const refetch = useCallback(() => {
+    void refetchEnriched();
+    return refetchOfficial();
+  }, [refetchEnriched, refetchOfficial]);
   return {
     ...official,
+    refetch,
     data: merged,
     dataUpdatedAt: merged === fallback ? enriched.dataUpdatedAt : official.dataUpdatedAt,
     isPending: official.isPending && merged === undefined,

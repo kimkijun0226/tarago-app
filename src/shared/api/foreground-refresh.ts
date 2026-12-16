@@ -13,6 +13,6 @@ export async function waitForForegroundRefresh(request: Promise<unknown>) {
 
 /** Live arrival and active timetable queries rendered by the arrival lists. */
 export function isArrivalRefreshQuery({ queryKey: key }: { queryKey: readonly unknown[] }) {
-  return (key[0] === 'bus-stops' && key[2] === 'arrivals') ||
+  return (key[0] === 'bus-stops' && (key[2] === 'arrivals' || key[2] === 'arrivals-enriched')) ||
     (key[0] === 'subway' && (key[2] === 'arrivals' || key[2] === 'alert-arrivals' || key[3] === 'timetable'));
 }

@@ -22,6 +22,7 @@ import {
   getScheduledArrivals,
   getServiceStatus,
   isUsableSubwayArrival,
+  preferredSubwayArrivals,
 } from '@/features/subway/model/subway-arrival-display';
 import { useSubwayArrivals } from '@/features/subway/model/use-subway-arrivals';
 import {
@@ -207,9 +208,7 @@ export function SubwayArrivalSheet({
   const scheduleArrivals = getScheduledArrivals(scheduled, line?.lineId ?? '', lineName, now, stationName);
   const shownArrivals = usingTimetable ? scheduleArrivals : directions.flatMap((direction) => {
     const live = lineArrivals.filter((train) => train.direction === direction);
-    const official = live.filter((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule');
-    const fallback = scheduleArrivals.filter((train) => train.direction === direction);
-    return official.length ? official : fallback.length ? fallback : live;
+    return preferredSubwayArrivals(live, scheduleArrivals.filter((train) => train.direction === direction));
   });
   const loadingArrivals = Boolean(lineName) &&
     (station.isPending || (usingTimetable ? Boolean(line?.lineId) && timetable.isPending : query.isPending));

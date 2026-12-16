@@ -12,7 +12,7 @@ import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
 import { formatEta, groupBusArrivals } from '@/features/bus-stop/model/bus-arrival';
 import { useSubwayArrivals } from '@/features/subway/model/use-subway-arrivals';
 import { useSubwayStation, useSubwayTimetable } from '@/features/subway/model/use-subway-station';
-import { getScheduledArrivals, getScheduledDepartureAt, isUsableSubwayArrival } from '@/features/subway/model/subway-arrival-display';
+import { getScheduledArrivals, getScheduledDepartureAt, isUsableSubwayArrival, preferredSubwayArrivals } from '@/features/subway/model/subway-arrival-display';
 import {
   isExpressTrain,
   matchesSubwayDestination,
@@ -134,11 +134,10 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
       matchesSubwayDestination(alert, train.destination) &&
       (!alert.expressOnly || isExpressTrain(train));
     const live = normalized.arrivals.filter((train) => matches(train) && isUsableSubwayArrival(train, fetched, now));
-    const official = live.filter((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule');
     const scheduled = getScheduledArrivals(normalized.scheduled, alert.lineId, alert.lineName ?? alert.lineId, now, alert.stationName)
       .filter(matches);
-    const candidates = official.length ? official : scheduled.length ? scheduled : live;
-    times = candidates
+    const candidates = preferredSubwayArrivals(live, scheduled);
+    times = [...candidates]
       .sort((a, b) => (a.etaSeconds ?? 0) - (b.etaSeconds ?? 0))
       .filter((train, index, rows) => !train.trainId || rows.findIndex((row) => row.trainId === train.trainId) === index)
       .slice(0, 2)
