@@ -148,6 +148,9 @@ export function FeedbackScreen() {
             </Pressable>
           )}
         </View>
+      </ScrollView>
+      {/* TDS BottomCTA처럼 주요 동작은 화면 아래에 고정한다. */}
+      <View style={s.cta}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="의견 보내기"
@@ -164,7 +167,7 @@ export function FeedbackScreen() {
             <Text style={s.sendText}>보내기</Text>
           )}
         </Pressable>
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -172,27 +175,22 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.background },
   body: { paddingHorizontal: appSpacing.lg, gap: appSpacing.lg },
   field: { gap: appSpacing.sm },
-  label: { fontSize: 14, fontWeight: '600', color: c.text },
+  label: { fontSize: 13, lineHeight: 19.5, fontWeight: '600', color: c.secondaryText },
   required: { color: c.accent },
   input: {
-    borderWidth: 1,
-    borderColor: c.borderStrong,
     backgroundColor: c.surface,
-    borderRadius: appRadius.md,
+    borderRadius: 14,
     paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.md,
+    paddingVertical: 15,
     color: c.text,
-    fontSize: 15,
+    fontSize: 17,
   },
   content: { minHeight: 160 },
   attach: {
     width: 76,
     height: 76,
     borderRadius: appRadius.md,
-    backgroundColor: c.accentSurface,
-    borderStyle: 'dashed',
-    borderWidth: 1,
-    borderColor: c.accentBorder,
+    backgroundColor: c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -200,12 +198,13 @@ const s = StyleSheet.create({
   image: { width: 120, height: 120, borderRadius: appRadius.md },
   remove: { position: 'absolute', top: 5, right: 5, backgroundColor: c.surface, borderRadius: appRadius.md },
   send: {
-    minHeight: 48,
+    minHeight: 56,
     borderRadius: appRadius.md,
     backgroundColor: c.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendText: { color: '#FFFFFF', fontWeight: '600', fontSize: 15 },
+  sendText: { color: '#FFFFFF', fontWeight: '700', fontSize: 17 },
   disabled: { opacity: 0.4 },
+  cta: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
 });

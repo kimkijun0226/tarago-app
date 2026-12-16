@@ -43,8 +43,8 @@ const s = StyleSheet.create({
   container: { gap: 12 },
   compact: { flex: 1, gap: 6, justifyContent: 'center', flexDirection: 'column-reverse' },
   track: { flexDirection: 'row', gap: 6 },
-  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.separator },
+  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: c.strongSurface },
   complete: { backgroundColor: c.accent },
   step: { fontSize: 13, fontWeight: '500', color: c.accent },
-  title: { fontSize: 27, lineHeight: 36, letterSpacing: -0.5, fontWeight: '600', color: c.text },
+  title: { fontSize: 27, lineHeight: 36, letterSpacing: -0.6, fontWeight: '700', color: c.text },
 });

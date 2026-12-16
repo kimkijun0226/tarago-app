@@ -37,8 +37,8 @@ export function AppButton({
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 50,
-        borderRadius: 14,
+        minHeight: 56,
+        borderRadius: 16,
         paddingHorizontal: 16,
         alignItems: 'center',
         justifyContent: 'center',
@@ -50,8 +50,6 @@ export function AppButton({
             : pressed
               ? colors.strongSurface
               : colors.accentSurface,
-        borderWidth: 1,
-        borderColor: variant === 'primary' ? colors.accent : colors.accentBorder,
         boxShadow: 'none',
         opacity: disabled || loading ? 0.5 : pressed ? 0.9 : 1,
       })}
@@ -59,7 +57,7 @@ export function AppButton({
       {loading ? (
         <ActivityIndicator color={foreground} />
       ) : (
-        <Text style={{ color: foreground, fontSize: 16, fontWeight: '600', textAlign: 'center' }}>
+        <Text style={{ color: foreground, fontSize: 17, fontWeight: '700', textAlign: 'center' }}>
           {title}
         </Text>
       )}

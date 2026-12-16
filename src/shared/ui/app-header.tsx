@@ -35,7 +35,7 @@ export function AppHeader({
           <SymbolView
             name={{ ios: 'chevron.left', android: 'arrow_back' }}
             size={20}
-            tintColor={c.accent}
+            tintColor={c.text}
           />
         </Pressable>
       ) : null}
@@ -61,5 +61,5 @@ const s = StyleSheet.create({
     includeFontPadding: false,
     textAlignVertical: 'center',
   },
-  large: { ...appType.largeTitle, lineHeight: 34 },
+  large: { ...appType.largeTitle, lineHeight: 35 },
 });

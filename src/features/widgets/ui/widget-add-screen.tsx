@@ -1,8 +1,8 @@
 import { useCallback, useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { IconBadge, ListRow } from '@/shared/ui/tds';
 import { SetupHeader } from '@/shared/ui/setup-header';
 import { TransportIcon } from '@/shared/ui/transport-icon';
 import { appColors as c } from '@/shared/ui/theme';
@@ -41,54 +41,28 @@ export function WidgetAddScreen() {
       </View>
       <View style={s.choices}>
         {(['bus', 'subway'] as const).map((transport) => (
-          <Pressable
+          <ListRow
             key={transport}
-            accessibilityRole="button"
-            accessibilityState={{ disabled }}
+            left={
+              <IconBadge>
+                <TransportIcon transport={transport} size={26} tintColor={c.accent} />
+              </IconBadge>
+            }
+            title={transport === 'bus' ? '버스' : '지하철'}
+            description={transport === 'bus' ? '정류소와 버스를 골라요' : '역과 호선·방면을 골라요'}
             disabled={disabled}
             onPress={() => begin(transport)}
-            style={({ pressed }) => [s.choice, { opacity: disabled ? 0.4 : pressed ? 0.7 : 1 }]}
-          >
-            <TransportIcon transport={transport} size={52} tintColor={c.accent} />
-            <View style={s.labels}>
-              <Text style={s.title}>{transport === 'bus' ? '버스' : '지하철'}</Text>
-              <Text style={s.detail}>
-                {transport === 'bus' ? '정류소와 버스 선택' : '역과 호선·방면 선택'}
-              </Text>
-            </View>
-            <SymbolView
-              name={{ ios: 'chevron.right', android: 'chevron_right' }}
-              size={22}
-              tintColor={c.accent}
-            />
-          </Pressable>
+            arrow
+            style={s.choice}
+          />
         ))}
       </View>
     </SafeAreaView>
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.surface, paddingHorizontal: 16, paddingTop: 4 },
-  intro: { paddingBottom: 16 },
-  choices: { flex: 1, gap: 12, paddingBottom: 16 },
-  choice: {
-    flex: 1,
-    minHeight: 120,
-    shadowColor: '#203550',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: c.accentBorder,
-    backgroundColor: c.secondarySurface,
-  },
-  labels: { flex: 1, gap: 4 },
-  title: { fontSize: 26, fontWeight: '600', color: c.text },
-  detail: { fontSize: 14, color: c.secondaryText },
+  page: { flex: 1, backgroundColor: c.background, paddingHorizontal: 16, paddingTop: 4 },
+  intro: { paddingBottom: 20 },
+  choices: { gap: 12 },
+  choice: { paddingVertical: 22, borderRadius: 24, backgroundColor: c.surface },
 });

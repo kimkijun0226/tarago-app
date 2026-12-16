@@ -1,3 +1,4 @@
+import { Result } from '@/shared/ui/tds';
 import { EdgeBack } from '@/shared/ui/edge-back';
 import { ArrivalTimeRefresh } from '@/shared/ui/arrival-time-entrance';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
@@ -271,52 +272,21 @@ export function AlertsScreenContent({
             </Pressable>
           )}
           {!hasAlerts && !listPending && !listError && (
-            <Pressable
-              accessibilityRole="button"
+            <Result
+              image={
+                <Image
+                  source={require('@/assets/brand/tarago-mark.png')}
+                  accessible={false}
+                  style={{ width: 96, height: 96 }}
+                  resizeMode="contain"
+                />
+              }
+              title={`아직 ${transport === 'bus' ? '버스' : '지하철'} 알림이 없어요`}
+              description={'알림을 만들어 두면 도착 시간을\n앱을 열지 않아도 알 수 있어요'}
+              action="알림 만들기"
               accessibilityLabel={`${transport === 'bus' ? '버스' : '지하철'} 알림 생성`}
               onPress={() => { setDismissVersion((version) => version + 1); setAdding(true); }}
-              style={({ pressed }) => ({
-                minHeight: 112,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderBottomWidth: 1,
-                borderColor: colors.accentBorder,
-                backgroundColor: pressed ? colors.strongSurface : colors.surface,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 16,
-                paddingHorizontal: 16,
-                paddingVertical: 16,
-              })}
-            >
-              <Image
-                source={require('@/assets/brand/tarago-mark.png')}
-                accessible={false}
-                style={{ width: 48, height: 48 }}
-                resizeMode="contain"
-              />
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.65}
-                style={{
-                  flex: 1,
-                  fontSize: 16,
-                  lineHeight: 25,
-                  fontWeight: '600',
-                  color: colors.text,
-                  textAlign: 'left',
-                }}
-              >
-                {`${transport === 'bus' ? '버스' : '지하철'} 알림을 추가해주세요`}
-              </Text>
-              <SymbolView
-                name={{ ios: 'plus', android: 'add' }}
-                size={24}
-                tintColor={colors.accent}
-              />
-            </Pressable>
+            />
           )}
           {transport === 'bus' ? (
             <BusAlertsPanel

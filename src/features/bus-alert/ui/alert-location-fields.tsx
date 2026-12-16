@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
-import { AlertChoice, AlertWeekdays } from './alert-components';
+import { SegmentedControl } from '@/shared/ui/tds';
+import { AlertWeekdays } from './alert-components';
 import { createStyles } from './alert-screen-styles';
 import { alertColors as colors } from './alert-design';
 const styles = createStyles(colors);
@@ -31,29 +32,19 @@ export function AlertLocationFields({
         </>
       )}
       <Text style={styles.sectionTitle}>접근 반경</Text>
-      <View style={styles.chips}>
-        {([100, 200, 300, 500] as const).map((value) => (
-          <AlertChoice
-            key={value}
-            label={`${value}m`}
-            selected={radius === value}
-            disabled={disabled}
-            onPress={() => onRadiusChange(value)}
-          />
-        ))}
-      </View>
+      <SegmentedControl
+        value={radius as 100 | 200 | 300 | 500}
+        onChange={onRadiusChange}
+        disabled={disabled}
+        options={([100, 200, 300, 500] as const).map((value) => ({ value, label: `${value}m` }))}
+      />
       <Text style={styles.sectionTitle}>재알림 간격</Text>
-      <View style={styles.chips}>
-        {[0, 1, 3, 5, 10].map((minutes) => (
-          <AlertChoice
-            key={minutes}
-            label={minutes === 0 ? '한 번만' : `${minutes}분`}
-            selected={repeatMinutes === minutes}
-            disabled={disabled}
-            onPress={() => onRepeatMinutesChange(minutes)}
-          />
-        ))}
-      </View>
+      <SegmentedControl
+        value={repeatMinutes}
+        onChange={onRepeatMinutesChange}
+        disabled={disabled}
+        options={[0, 1, 3, 5, 10].map((value) => ({ value, label: value === 0 ? '한 번' : `${value}분` }))}
+      />
     </View>
   );
 }

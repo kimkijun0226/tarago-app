@@ -29,9 +29,7 @@ export function AppSection({
         style={{
           backgroundColor: colors.surface,
           borderRadius: appRadius.lg,
-          borderWidth: 1,
-          borderColor: colors.separator,
-          padding: appSpacing.lg,
+          padding: appSpacing.xl,
           gap: appSpacing.md,
         }}
       >

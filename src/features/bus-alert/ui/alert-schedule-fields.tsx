@@ -219,13 +219,11 @@ export function AlertScheduleFields({
 const s = StyleSheet.create({
   card: {
     backgroundColor: c.surface,
-    borderRadius: 16,
-    padding: 16,
-    gap: 16,
-    borderWidth: 1,
-    borderColor: c.separator,
+    borderRadius: 24,
+    padding: 22,
+    gap: 18,
   },
-  question: { fontSize: 18, lineHeight: 25, fontWeight: '600', color: c.text, letterSpacing: -0.4 },
+  question: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: c.text, letterSpacing: -0.4 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   custom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   caption: { fontSize: 13, color: c.secondaryText },
@@ -241,8 +239,8 @@ const s = StyleSheet.create({
   },
   next: {
     alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingVertical: 16,
+    borderRadius: 16,
     backgroundColor: c.accentSurface,
   },
   nextText: { color: c.accent, fontSize: 15, fontWeight: '600' },

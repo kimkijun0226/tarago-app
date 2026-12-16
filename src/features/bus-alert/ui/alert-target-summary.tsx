@@ -30,15 +30,13 @@ export function AlertTargetSummary({
 }
 const s = StyleSheet.create({
   card: {
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: c.separator,
+    padding: 20,
+    borderRadius: 22,
     backgroundColor: c.surface,
     gap: 12,
   },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   text: { flex: 1, minWidth: 0, gap: 4 },
-  title: { fontSize: 17, lineHeight: 23, fontWeight: '600', color: c.text },
+  title: { fontSize: 18, lineHeight: 25, fontWeight: '700', color: c.text },
   subtitle: { fontSize: 13, lineHeight: 19, color: c.secondaryText },
 });

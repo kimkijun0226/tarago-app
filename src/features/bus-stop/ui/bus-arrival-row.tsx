@@ -1,5 +1,5 @@
 import { ArrivalTimeIndicator, ArrivalTimeSlot } from '@/shared/ui/arrival-time-entrance';
-/** @fileoverview 노선 번호 아래에 최대 두 차량의 도착정보를 두 줄의 간결한 행으로 표시한다. */
+/** @fileoverview 왼쪽에 노선, 오른쪽에 최대 두 차량의 도착정보를 표시한다. */
 
 import type { BusArrival } from '../api/get-bus-arrivals';
 import { mapUi } from '@/shared/ui/map-design-tokens';
@@ -30,27 +30,22 @@ export const BusArrivalRow = memo(function BusArrivalRow({ group, onSelectRoute,
       onPress={() => onSelectRoute(group.routeId, group.stationSeq ?? 0, group.first.routeSource)}
       style={styles.row}
     >
-      <View style={styles.heading}>
-        {badge ? (
-          <View style={[styles.badge, { backgroundColor: badge.color, borderColor: badge.color }]}>
-            <Text style={[styles.badgeText, { color: '#FFFFFF' }]}>{badge.label}</Text>
-          </View>
-        ) : null}
-        <Text style={styles.number}>{group.busNumber}</Text>
+      <View style={styles.route}>
+        <View style={styles.heading}>
+          <Text numberOfLines={1} style={[styles.number, badge && { color: badge.color }]}>{group.busNumber}</Text>
+          {badge ? (
+            <View style={[styles.badge, { backgroundColor: `${badge.color}1A` }]}>
+              <Text style={[styles.badgeText, { color: badge.color }]}>{badge.label}</Text>
+            </View>
+          ) : null}
+        </View>
         {direction ? (
-          <Text numberOfLines={1} style={styles.direction}>
-            → {direction} 방면
-          </Text>
+          <Text numberOfLines={1} style={styles.direction}>{direction} 방면</Text>
         ) : null}
       </View>
       <View style={styles.times}>
         <ArrivalTime arrival={group.first} />
-        {group.second ? (
-          <>
-            <View style={styles.timeDivider} />
-            <ArrivalTime arrival={group.second} next />
-          </>
-        ) : null}
+        {group.second ? <ArrivalTime arrival={group.second} next /> : null}
       </View>
       {fetching && (
         <View pointerEvents="none" style={styles.loading} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -61,7 +56,7 @@ export const BusArrivalRow = memo(function BusArrivalRow({ group, onSelectRoute,
   );
 });
 
-/** 분 단위 원본의 정밀도를 보존하면서 두 차량을 한 줄에 표시한다. 작은 문자열 변환은 캐시하지 않는다. */
+/** 분 단위 원본의 정밀도를 보존하면서 두 차량을 오른쪽에 두 줄로 표시한다. 작은 문자열 변환은 캐시하지 않는다. */
 function ArrivalTime({
   arrival,
   next = false,
@@ -90,9 +85,9 @@ function ArrivalTime({
         )}
       </Text>
       </ArrivalTimeSlot>
-      {arrival.remainingStops !== null && arrival.remainingStops > 0 ? (
+      {!next && arrival.remainingStops !== null && arrival.remainingStops > 0 ? (
         <Text numberOfLines={1} style={styles.remainingStops}>
-          {arrival.remainingStops}정류장
+          {arrival.remainingStops}번째 전
         </Text>
       ) : null}
     </View>
@@ -102,62 +97,34 @@ function ArrivalTime({
 /** 정적인 스타일은 모듈에서 한 번 생성하므로 useMemo가 필요 없다. */
 const styles = StyleSheet.create({
   row: {
-    paddingRight: 24,
-    paddingTop: 9,
-    paddingBottom: 9,
-    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: mapUi.separator,
-    gap: 4,
-    marginHorizontal: 16,
-    marginVertical: 0,
     backgroundColor: '#FFFFFF',
   },
-  loading: { position: 'absolute', right: 0, top: 0, bottom: 0, justifyContent: 'center' },
-  badge: {
-    paddingHorizontal: 5,
-    height: 18,
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeText: { fontSize: 10, lineHeight: 13, fontWeight: '500', includeFontPadding: false },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
-  direction: { color: mapUi.secondaryText, fontSize: 12, lineHeight: 17, flexShrink: 1 },
-  number: { fontSize: 16, lineHeight: 22, fontWeight: '600', color: mapUi.text },
-  times: { minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  timeDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 12,
-    alignSelf: 'center',
-    backgroundColor: mapUi.border,
-  },
-  arrivalTime: {
-    flexShrink: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
+  loading: { position: 'absolute', right: 2, top: 0, bottom: 0, justifyContent: 'center' },
+  route: { flex: 1, minWidth: 0, gap: 4 },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: 8, minWidth: 0 },
+  number: { flexShrink: 1, fontSize: 20, lineHeight: 28, fontWeight: '700', color: mapUi.text },
+  badge: { paddingHorizontal: 6, height: 20, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 11, lineHeight: 14, fontWeight: '700', includeFontPadding: false },
+  direction: { color: mapUi.secondaryText, fontSize: 13, lineHeight: 19 },
+  times: { alignItems: 'flex-end', gap: 2 },
+  arrivalTime: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   eta: {
-    flexShrink: 1,
-    color: '#E5484D',
+    color: '#F04452',
     fontSize: 18,
-    lineHeight: 24,
-    fontWeight: '600',
+    lineHeight: 26,
+    fontWeight: '700',
     includeFontPadding: false,
-    textAlignVertical: 'center',
     fontVariant: ['tabular-nums'],
   },
-  remainingStops: {
-    flexShrink: 1,
-    color: mapUi.secondaryText,
-    fontSize: 11,
-    lineHeight: 16,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
-  nextLabel: { color: mapUi.secondaryText, fontSize: 11, lineHeight: 16 },
-  nextEta: { color: mapUi.secondaryText, fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  secondary: { color: mapUi.secondaryText, fontSize: 11, lineHeight: 16, fontWeight: '400' },
+  remainingStops: { color: mapUi.secondaryText, fontSize: 12, lineHeight: 17, includeFontPadding: false, minWidth: 48, textAlign: 'right' },
+  nextLabel: { color: mapUi.secondaryText, fontSize: 12, lineHeight: 17 },
+  nextEta: { color: mapUi.secondaryText, fontSize: 13, lineHeight: 19, fontWeight: '500' },
+  secondary: { color: mapUi.secondaryText, fontSize: 13, lineHeight: 19, fontWeight: '500' },
 });

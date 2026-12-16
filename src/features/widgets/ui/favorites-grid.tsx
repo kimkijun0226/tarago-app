@@ -13,6 +13,9 @@ import type { WidgetTarget } from '../model/widget-configuration';
 
 type Cell = { id: string; target?: WidgetTarget };
 
+/** 원 아래 이름 세 줄이 차지하는 높이. */
+const LABEL_HEIGHT = 56;
+
 function feedback(kind: 'lift' | 'move' | 'drop') {
   const task =
     Platform.OS === 'android'
@@ -95,7 +98,7 @@ export function FavoritesGrid({
   const renderItem = useCallback<SortableGridRenderItem<Cell>>(
     ({ item, index }) => (
       <Animated.View
-        style={{ width: diameter, height: diameter }}
+        style={{ width: diameter, height: diameter + LABEL_HEIGHT }}
       >
         {item.target ? (
           <View onTouchStart={(event) => event.stopPropagation()}>
@@ -229,111 +232,57 @@ function Arrival({ item, diameter }: { item: WidgetTarget; diameter: number }) {
     loading && remainingSeconds === null && time !== '운행 종료' && !time.startsWith('첫차')
   );
   const title = item.transport === 'subway' && item.expressOnly ? `${item.title} · 급행` : item.title;
-  const textScale = Math.max(1, Math.min(2, diameter / 80));
-  const directionStyle = [s.direction, { fontSize: 7 * textScale, lineHeight: 9 * textScale }];
+  const textScale = Math.max(1, Math.min(1.35, diameter / 80));
   const minutes = time.match(/\d+분/)?.[0];
   const timer =
     remainingSeconds !== null && remainingSeconds > 0
       ? `${Math.floor(remainingSeconds / 60)}:${String(Math.floor(remainingSeconds % 60)).padStart(2, '0')}`
       : null;
-  const label = timer ?? minutes ?? time;
   const firstDeparture = time.startsWith('첫차 출발 전') ? time.match(/\b\d{2}:\d{2}\b/)?.[0] : undefined;
-  const displayTime = time === '운행 종료' ? time : showLoading && remainingSeconds === null ? '조회 중' :
-    remainingSeconds !== null ? label : firstDeparture ? `첫차 ${firstDeparture}` :
-      /오류|갱신/.test(time) ? '갱신 지연' : time.split('\n')[0];
+  const status = time === '운행 종료' ? '운행\n종료' : showLoading && remainingSeconds === null ? '' :
+    remainingSeconds !== null ? null : firstDeparture ? null :
+      /오류|갱신/.test(time) ? '갱신\n지연' : time.split('\n')[0];
+  const big = remainingSeconds !== null ? timer ?? minutes ?? time : firstDeparture;
+  const caption = remainingSeconds === null && firstDeparture ? '첫차' :
+    time.includes('배차') ? '배차 예상' : time.includes('시간표') ? '시간표' : /예상|약/.test(time) ? '예상' : '';
+  const heading = direction.split(' · ').at(-1)?.trim() ?? direction;
+  const place = item.transport === 'subway' ? `${item.stationName.replace(/역$/, '')}역` : item.stationName;
   return (
     <Animated.View
       layout={LinearTransition.duration(280)}
-      style={[s.ring, s.activeRing, { width: diameter }]}
+      style={[s.tile, { width: diameter }]}
       accessibilityLabel={`${title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : time}`}
     >
-      <Image
-        source={{ uri: ringImage(color, remainingSeconds, remainingSeconds === null) }}
-        style={StyleSheet.absoluteFill}
-        contentFit="contain"
-        cachePolicy="memory"
-        transition={150}
-        accessible={false}
-      />
-      {(
-        <View style={s.timeCover}>
-          <Text
-            style={[s.time, { fontSize: 11 * textScale, lineHeight: 13 * textScale, opacity: showLoading ? 0 : 1 }]}
-            accessibilityElementsHidden={showLoading}
-            importantForAccessibility={showLoading ? 'no' : 'auto'}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-          >
-            {displayTime}
-          </Text>
-          {showLoading && (
-            <View pointerEvents="none" style={[StyleSheet.absoluteFill, s.timeLoader]}>
-              <ArrivalTimeIndicator />
-            </View>
-          )}
-        </View>
-      )}
-      {(
-        <View
-          style={[
-            s.identity,
-            {
-              top: diameter * 0.18,
-              bottom: diameter * 0.16,
-              left: diameter * 0.13,
-              right: diameter * 0.13,
-              gap: 4 * textScale,
-            },
-          ]}
-        >
-          <View style={[s.identityTitle, { gap: 3 * textScale }]}>
-            <TransportIcon
-              transport={item.transport}
-              size={Math.round(12 * textScale)}
-              tintColor={color}
-            />
-            <Text
-              style={[s.title, { fontSize: 10 * textScale, lineHeight: 12 * textScale }]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-            >
-              {title.replace(/번$/, '')}
-            </Text>
+      <View style={[s.ring, { width: diameter, height: diameter }]}>
+        <Image
+          source={{ uri: ringImage(color, remainingSeconds, remainingSeconds === null) }}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          cachePolicy="memory"
+          transition={150}
+          accessible={false}
+        />
+        <TransportIcon transport={item.transport} size={Math.round(13 * textScale)} tintColor={color} />
+        {showLoading ? (
+          <View pointerEvents="none" style={s.timeLoader}>
+            <ArrivalTimeIndicator />
           </View>
-          <Text
-            style={[s.station, { fontSize: 8 * textScale, lineHeight: 10 * textScale }]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-          >
-            {item.transport === 'subway'
-              ? `${item.stationName.replace(/역$/, '')}역`
-              : item.stationName}
+        ) : status !== null ? (
+          <Text style={[s.status, { fontSize: 13 * textScale, lineHeight: 16 * textScale }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
+            {status}
           </Text>
-          <Text
-            style={directionStyle}
-            numberOfLines={item.transport === 'bus' ? 2 : 1}
-            ellipsizeMode="tail"
-            adjustsFontSizeToFit
-            minimumFontScale={0.75}
-          >
-            {item.transport === 'bus' ? direction : direction.split(' · ').at(-1)?.trim()}
-            {/시간표|예상|약/.test(time)
-              ? time.includes('배차')
-                ? ''
-                : time.includes('시간표')
-                  ? ' · 시간표'
-                  : ' · 예상'
-              : ''}
+        ) : (
+          <Text style={[s.time, { fontSize: 18 * textScale, lineHeight: 23 * textScale }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            {big}
           </Text>
-          {time.includes('배차') && <Text style={directionStyle}>배차 기준 예상</Text>}
-        </View>
-      )}
+        )}
+        {!showLoading && caption ? <Text style={s.caption} numberOfLines={1}>{caption}</Text> : null}
+      </View>
+      <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+        {title}
+      </Text>
+      <Text style={s.station} numberOfLines={1} ellipsizeMode="tail">{place}</Text>
+      <Text style={s.station} numberOfLines={1} ellipsizeMode="tail">{heading}</Text>
     </Animated.View>
   );
 }
@@ -374,74 +323,17 @@ const s = StyleSheet.create({
   add: {
     aspectRatio: 1,
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: c.accentBorder,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: c.surface,
+    backgroundColor: c.secondarySurface,
   },
   plus: { color: c.accent, fontSize: 30, fontWeight: '300', lineHeight: 36 },
-  ring: {
-    width: '90%',
-    aspectRatio: 1,
-    borderRadius: 999,
-    borderWidth: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activeRing: { borderWidth: 0 },
-  empty: { borderColor: '#EAF0F7' },
-
-
-  timeLoader: { alignItems: 'center', justifyContent: 'center' },
-  timeCover: {
-    position: 'absolute',
-    top: -5,
-    left: '11%',
-    right: '11%',
-    backgroundColor: 'transparent',
-    borderRadius: 7,
-    overflow: 'hidden',
-  },
-  time: {
-    textAlign: 'center',
-    color: c.text,
-    fontSize: 11,
-    lineHeight: 13,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  identity: { position: 'absolute', alignItems: 'center', justifyContent: 'center', gap: 1 },
-  identityTitle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    maxWidth: '100%',
-  },
-  title: {
-    flexShrink: 1,
-    fontSize: 10,
-    fontWeight: '600',
-    color: c.text,
-    textAlign: 'center',
-    maxWidth: '100%',
-    lineHeight: 12,
-  },
-  station: {
-    fontSize: 8,
-    fontWeight: '500',
-    textAlign: 'center',
-    color: c.text,
-    maxWidth: '100%',
-    lineHeight: 10,
-  },
-  direction: {
-    fontSize: 6,
-    lineHeight: 8,
-    textAlign: 'center',
-    color: c.secondaryText,
-    maxWidth: '100%',
-  },
+  tile: { alignItems: 'center' },
+  ring: { alignItems: 'center', justifyContent: 'center', gap: 1, marginBottom: 8 },
+  timeLoader: { height: 23, justifyContent: 'center' },
+  time: { color: c.text, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'], maxWidth: '76%' },
+  status: { color: c.secondaryText, fontWeight: '700', textAlign: 'center', maxWidth: '76%' },
+  caption: { color: c.secondaryText, fontSize: 9, lineHeight: 11 },
+  title: { color: c.text, fontSize: 13, lineHeight: 18, fontWeight: '700', textAlign: 'center', maxWidth: '100%' },
+  station: { color: c.secondaryText, fontSize: 11, lineHeight: 15, textAlign: 'center', maxWidth: '100%' },
 });

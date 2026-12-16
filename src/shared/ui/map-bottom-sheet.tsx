@@ -294,7 +294,7 @@ export function MapBottomSheet({
           topInset={topBoundary}
           backgroundStyle={[
             {
-              borderRadius: 16,
+              borderRadius: 28,
               backgroundColor: colors.surface,
               borderWidth: 0,
               boxShadow: '0px 4px 16px rgba(27, 45, 72, 0.12)',

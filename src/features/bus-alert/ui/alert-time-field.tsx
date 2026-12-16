@@ -1,3 +1,4 @@
+import { ListRow, palette, typography } from '@/shared/ui/tds';
 import { MotionModal } from '@/shared/ui/motion';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useState } from 'react';
@@ -55,42 +56,27 @@ export function AlertTimeRange({
     ) : null;
   return (
     <>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        {(['startTime', 'endTime'] as const).map((field) => (
-          <Pressable
-            key={field}
-            disabled={disabled}
-            accessibilityRole="button"
-            accessibilityLabel={`${field === 'startTime' ? '시작' : '종료'} 시간 선택, ${(field === 'startTime' ? startTime : endTime).replace(':', ' : ')}`}
-            accessibilityState={{ disabled, expanded: active === field }}
-            onPress={() => setActive(field)}
-            style={({ pressed }) => ({
-              flex: 1,
-              gap: 4,
-              minHeight: 96,
-              backgroundColor: active === field ? colors.accentSurface : colors.secondarySurface,
-              borderRadius: 14,
-              borderWidth: 1,
-              borderBottomWidth: 1,
-              borderColor: active === field ? colors.accentBorder : colors.separator,
-              padding: 16,
-            })}
-          >
-            <Text style={{ fontSize: 14, color: colors.secondaryText }}>
-              {field === 'startTime' ? '시작' : '종료'}
-            </Text>
-            <Text
-              style={{
-                fontSize: 24,
-                fontWeight: '600',
-                color: colors.text,
-                fontVariant: ['tabular-nums'],
-              }}
-            >
-              {(field === 'startTime' ? startTime : endTime).replace(':', ' : ')}
-            </Text>
-          </Pressable>
-        ))}
+      <View style={{ marginHorizontal: -20 }}>
+        {(['startTime', 'endTime'] as const).map((field) => {
+          const time = field === 'startTime' ? startTime : endTime;
+          const name = field === 'startTime' ? '시작' : '종료';
+          return (
+            <ListRow
+              key={field}
+              title={`${name} 시간`}
+              accessibilityLabel={`${name} 시간 선택, ${time.replace(':', ' : ')}`}
+              disabled={disabled}
+              onPress={() => setActive(field)}
+              arrow
+              right={
+                <Text style={[typography.t4, { fontWeight: '700', color: palette.blue500, fontVariant: ['tabular-nums'] }]}>
+                  {time}
+                </Text>
+              }
+              style={{ paddingVertical: 12, borderRadius: 0 }}
+            />
+          );
+        })}
       </View>
       {Platform.OS === 'ios' ? (
         <MotionModal kind="sheet"

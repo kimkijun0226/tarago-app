@@ -286,7 +286,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       paddingVertical: 4,
       borderRadius: 12,
     },
-    title: { fontSize: 20, fontWeight: '600', color: colors.text },
+    title: { fontSize: 22, fontWeight: '700', color: colors.text },
     action: {
       color: colors.accent,
       fontSize: 15,

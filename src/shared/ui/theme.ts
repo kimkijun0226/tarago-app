@@ -1,28 +1,28 @@
 /** @fileoverview 앱 공통 색상·간격·글자·모서리 토큰. 컴포넌트나 서버 상태는 관리하지 않는다. */
 /** 확정된 교통 말풍선 심볼의 맑은 파랑과 흰 표면을 공유한다. */
 export const appColors = {
-  background: '#F6F8FC',
+  background: '#F2F4F6',
   surface: '#FFFFFF',
-  secondarySurface: '#F3F7FD',
-  strongSurface: '#E8F0FC',
-  text: '#1B2D48',
-  bodyText: '#465873',
-  secondaryText: '#586B86',
-  tertiaryText: '#64758D',
-  separator: '#E3EAF4',
-  borderStrong: '#D1DEEF',
-  brand: '#3385F5',
-  accent: '#2468D4',
-  accentActive: '#1E56B3',
-  accentSurface: '#ECF4FF',
-  accentBorder: '#A9C9F5',
+  secondarySurface: '#F2F4F6',
+  strongSurface: '#E5E8EB',
+  text: '#191F28',
+  bodyText: '#333D4B',
+  secondaryText: '#6B7684',
+  tertiaryText: '#8B95A1',
+  separator: '#F2F4F6',
+  borderStrong: '#E5E8EB',
+  brand: '#3182F6',
+  accent: '#3182F6',
+  accentActive: '#1B64DA',
+  accentSurface: '#E8F3FF',
+  accentBorder: '#C9E2FF',
   onAccent: '#FFFFFF',
-  highlight: '#3385F5',
-  highlightSurface: '#ECF4FF',
-  danger: '#A34842',
+  highlight: '#3182F6',
+  highlightSurface: '#E8F3FF',
+  danger: '#F04452',
   warning: '#805F24',
   warningSurface: '#FFF7DB',
-  success: '#2468D4',
+  success: '#3182F6',
   luxe: '#465873',
   plus: '#586B86',
   legalLink: '#465873',
@@ -32,19 +32,19 @@ export const appColors = {
 export const appSpacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 };
 
 /** 버튼·카드·시트 모서리 크기를 통일하는 토큰이다. */
-export const appRadius = { sm: 8, md: 14, lg: 16, sheet: 16 };
+export const appRadius = { sm: 10, md: 16, lg: 22, sheet: 28 };
 
 /** 지도 위에 떠 있는 표면에만 적용하는 얕은 그림자. */
-export const appShadows = { floating: '0px 3px 12px rgba(27, 45, 72, 0.07)' };
+export const appShadows = { floating: '0px 4px 16px rgba(25, 31, 40, 0.08)' };
 const radius = appRadius;
 
 /** 제목·본문·설명의 글자 크기와 두께를 통일하는 텍스트 토큰이다. */
 export const appType = {
-  largeTitle: { fontSize: 28, fontWeight: '600' as const, letterSpacing: -0.6 },
-  title: { fontSize: 21, fontWeight: '600' as const },
-  headline: { fontSize: 17, fontWeight: '600' as const },
-  body: { fontSize: 17, lineHeight: 24 },
-  footnote: { fontSize: 13, lineHeight: 19 },
+  largeTitle: { fontSize: 26, fontWeight: '700' as const, letterSpacing: -0.4 },
+  title: { fontSize: 20, fontWeight: '700' as const },
+  headline: { fontSize: 17, fontWeight: '700' as const },
+  body: { fontSize: 17, lineHeight: 25.5 },
+  footnote: { fontSize: 13, lineHeight: 19.5 },
 };
 
 /**

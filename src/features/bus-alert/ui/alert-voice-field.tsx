@@ -1,3 +1,4 @@
+import { Switch } from '@/shared/ui/tds';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -6,7 +7,6 @@ import {
   Platform,
   Pressable,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -182,11 +182,10 @@ export function AlertVoiceField({
       <View style={styles.heading}>
         <Text style={styles.title}>음성 알림</Text>
         <Switch
-          accessibilityLabel="도착정보 음성 알림"
+          label="도착정보 음성 알림"
           value={enabled && supportsNotificationVoice}
           disabled={disabled || !supportsNotificationVoice}
-          onValueChange={onChange}
-          trackColor={{ true: colors.accent }}
+          onChange={onChange}
         />
       </View>
 
@@ -300,16 +299,16 @@ export function AlertVoiceField({
   );
 }
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: 16, padding: 16, gap: 0 },
+  card: { backgroundColor: colors.surface, borderRadius: 24, padding: 22, gap: 0 },
   heading: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingBottom: 10,
   },
-  title: { fontSize: 16, fontWeight: '600', color: '#182B45' },
+  title: { fontSize: 20, lineHeight: 29, fontWeight: '700', color: colors.text },
   row: { flexDirection: 'row', alignItems: 'center' },
-  separator: { borderBottomWidth: 1, borderBottomColor: colors.separator },
+  separator: {},
   selectedName: { color: colors.accent },
   choice: {
     flex: 1,
@@ -333,9 +332,9 @@ const styles = StyleSheet.create({
   },
   selectedRadio: { borderColor: colors.accent },
   radioDot: { width: 6, height: 6, borderRadius: 3 },
-  name: { fontSize: 14, lineHeight: 18, fontWeight: '600', color: '#182B45' },
-  optionDescription: { fontSize: 11, lineHeight: 14, color: '#63768D' },
-  description: { fontSize: 12, color: '#63768D' },
+  name: { fontSize: 17, lineHeight: 25, fontWeight: '600', color: colors.text },
+  optionDescription: { fontSize: 13, lineHeight: 19, color: colors.secondaryText },
+  description: { fontSize: 12, color: colors.secondaryText },
   preview: {
     width: 52,
     minHeight: 52,

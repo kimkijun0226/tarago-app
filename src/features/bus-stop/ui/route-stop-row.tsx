@@ -164,8 +164,8 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       paddingRight: 16,
     },
     rowTitle: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    stopName: { flexShrink: 1, fontSize: 17, color: colors.text },
-    selectedName: { fontWeight: '600' },
+    stopName: { flexShrink: 1, fontSize: 16, fontWeight: '500', color: colors.text },
+    selectedName: { fontWeight: '700' },
     turnBadge: {
       width: 38,
       height: 44,
@@ -178,7 +178,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       zIndex: 3,
     },
     turnLabel: { fontSize: 11, fontWeight: '600', color: colors.secondaryText },
-    selectedLabel: { marginTop: 2, color: colors.accent, fontSize: 12 },
-    arrivalText: { marginTop: 2, color: colors.danger, fontSize: 14 },
+    selectedLabel: { marginTop: 2, color: colors.accent, fontSize: 13, fontWeight: '600' },
+    arrivalText: { marginTop: 2, color: colors.danger, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
     vehicleText: { marginTop: 2, color: colors.success, fontSize: 12 },
   });

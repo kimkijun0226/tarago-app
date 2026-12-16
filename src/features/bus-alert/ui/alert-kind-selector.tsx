@@ -27,5 +27,5 @@ export function AlertKindSelector({
   );
 }
 const s = StyleSheet.create({
-  options: { flex: 1, gap: 12 },
+  options: { gap: 12 },
 });

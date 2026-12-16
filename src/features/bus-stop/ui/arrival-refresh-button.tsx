@@ -1,6 +1,6 @@
 /** @fileoverview Query의 갱신 시각으로 남은 초를 표시한다. 네트워크 재조회는 Query의 폴링에 맡긴다. */
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import { mapUi } from '@/shared/ui/map-design-tokens';
 import { BUS_ARRIVALS_REFRESH_INTERVAL } from '../model/use-bus-arrivals';
@@ -31,7 +31,6 @@ export function ArrivalRefreshButton({ updatedAt, fetching, delayed, onRefresh }
   );
 
   return (
-    <View pointerEvents="box-none" style={styles.container}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`버스 도착정보 새로고침${delayed ? ', 갱신 지연' : updatedAt ? `, ${remaining}초 후 자동 갱신` : ''}`}
@@ -53,33 +52,16 @@ export function ArrivalRefreshButton({ updatedAt, fetching, delayed, onRefresh }
           {fetching ? '조회 중' : delayed ? '지연' : updatedAt ? `${remaining}초` : '—'}
         </Text>
       </Pressable>
-    </View>
   );
 }
 
-/** 스크롤과 별도로 시트 오른쪽 아래에 고정한다. */
+/** 시트 머리글의 닫기 버튼 옆에 둔다. */
 const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    right: 18,
-    bottom: 18,
-  },
-  button: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    gap: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: mapUi.background,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: mapUi.separator,
-    boxShadow: '0px 4px 12px rgba(27, 45, 72, 0.18)',
-  },
+  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   updatedAt: {
     color: mapUi.secondaryText,
-    fontSize: 9,
-    lineHeight: 11,
+    fontSize: 10,
+    lineHeight: 12,
     fontVariant: ['tabular-nums'],
   },
   pressed: { opacity: 0.65 },

@@ -1,9 +1,10 @@
+import { Switch } from '@/shared/ui/tds';
 import { useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import { AlertSetupNote } from '@/features/bus-alert/ui/alert-components';
 import { RevealSection } from '@/shared/ui/reveal-section';
 import { AlertVoiceField } from '@/features/bus-alert/ui/alert-voice-field';
 import { AlertTargetSummary } from '@/features/bus-alert/ui/alert-target-summary';
-import { Switch, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { AlertDraft, AlertKind } from '../model/alert-form';
 import { AlertLocationFields } from './alert-location-fields';
 import { AlertScheduleFields } from './alert-schedule-fields';
@@ -93,11 +94,10 @@ export function AlertEditorForm({
                   <Text style={styles.detail}>버스 번호판 뒤 4자리를 알림에 표시해요.</Text>
                 </View>
                 <Switch
-                  accessibilityLabel="버스 번호판 뒤 4자리 표시"
+                  label="버스 번호판 뒤 4자리 표시"
                   disabled={disabled}
                   value={draft.showVehicleNumber ?? Boolean(draft.id)}
-                  onValueChange={(showVehicleNumber) => setDraft({ ...draft, showVehicleNumber })}
-                  trackColor={{ true: colors.accent }}
+                  onChange={(showVehicleNumber) => setDraft({ ...draft, showVehicleNumber })}
                 />
               </View>
             </View>

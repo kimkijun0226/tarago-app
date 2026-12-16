@@ -130,17 +130,8 @@ export function EmptyAlertCard({
       style={[
         styles.card,
         {
-          flex: 1,
-          minHeight: 160,
-          padding: 20,
-          borderWidth: 1,
-          borderColor: colors.separator,
-          borderRadius: 18,
-          shadowColor: '#203550',
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 8,
-          elevation: 1,
+          padding: 0,
+          borderRadius: 24,
           opacity: disabled ? 0.4 : 1,
         },
         pressStyle,
@@ -167,21 +158,19 @@ export function AlertPrimaryButton({
       disabled={busy}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: 50,
-        borderRadius: 14,
+        minHeight: 56,
+        borderRadius: 16,
         padding: 16,
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: colors.accent,
-        borderWidth: 1,
-        borderColor: colors.accent,
         opacity: busy ? 0.6 : pressed ? 0.8 : 1,
       })}
     >
       {busy ? (
         <ActivityIndicator color={colors.onAccent} />
       ) : (
-        <Text style={{ color: colors.onAccent, fontSize: 16, fontWeight: '600' }}>{title}</Text>
+        <Text style={{ color: colors.onAccent, fontSize: 17, fontWeight: '700' }}>{title}</Text>
       )}
     </Pressable>
   );
@@ -385,7 +374,7 @@ export function SavedAlertCard({
     <View style={{ position: 'relative' }}>
     <Sortable.Handle>
     <Sortable.Touchable gestureMode="simultaneous" onLongPress={onLongPress}>
-    <View style={{ borderRadius: 16, backgroundColor: colors.surface, shadowColor: "#203550", shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.045, shadowRadius: 5, elevation: 1 }}>
+    <View style={{ borderRadius: 24, backgroundColor: colors.surface }}>
       <View style={[styles.card, styles.savedCard]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Pressable
@@ -397,8 +386,8 @@ export function SavedAlertCard({
             disabled={editing || busy}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
           >
-            <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: colors.secondarySurface, alignItems: 'center', justifyContent: 'center' }}>
-              <TransportIcon transport={transport} size={26} tintColor={colors.accent} />
+            <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: colors.accentSurface, alignItems: 'center', justifyContent: 'center' }}>
+              <TransportIcon transport={transport} size={24} tintColor={colors.accent} />
             </View>
             <View style={{ flex: 1, gap: 4 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
@@ -406,7 +395,7 @@ export function SavedAlertCard({
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.8}
-                  style={{ flexShrink: 1, fontSize: 18, fontWeight: '600', color: colors.text }}
+                  style={{ flexShrink: 1, fontSize: 17, fontWeight: '700', color: colors.text }}
                 >
                   {title}
                 </Text>

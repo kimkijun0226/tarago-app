@@ -164,6 +164,14 @@ export const BusStopBottomSheet = memo(function BusStopBottomSheet({
               distanceMeters={distanceMeters}
               onExpand={() => changeSnap('full')}
               onClose={onClose}
+              action={snap !== 'compact' ? (
+                <ArrivalRefreshButton
+                  updatedAt={dataUpdatedAt}
+                  fetching={isFetching}
+                  delayed={refreshDelayed}
+                  onRefresh={() => void refetch()}
+                />
+              ) : null}
             />
           </View>
         }
@@ -197,14 +205,6 @@ export const BusStopBottomSheet = memo(function BusStopBottomSheet({
                 <BusArrivalRow group={group} onSelectRoute={onSelectRoute} fetching={isFetching || isEnriching} />
               )}
             />
-            {snap !== 'compact' ? (
-              <ArrivalRefreshButton
-                updatedAt={dataUpdatedAt}
-                fetching={isFetching}
-                delayed={refreshDelayed}
-                onRefresh={() => void refetch()}
-              />
-            ) : null}
           </View>
         </View>
       </MapBottomSheet>
@@ -243,7 +243,7 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
       fontWeight: '600',
     },
     arrivalList: {
-      paddingBottom: 72,
+      paddingBottom: 16,
     },
     pressed: {
       opacity: 0.65,

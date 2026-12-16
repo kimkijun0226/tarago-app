@@ -34,6 +34,6 @@ export function AlertScheduleSummary({
 }
 
 const s = StyleSheet.create({
-  container: { backgroundColor: c.accentSurface, padding: 16, borderRadius: 16 },
-  text: { color: c.accent, fontSize: 14, lineHeight: 22 },
+  container: { backgroundColor: c.accentSurface, padding: 20, borderRadius: 20 },
+  text: { color: c.accent, fontSize: 15, lineHeight: 24, fontWeight: '600' },
 });
