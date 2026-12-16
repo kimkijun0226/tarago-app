@@ -135,7 +135,7 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
       (!alert.expressOnly || isExpressTrain(train));
     const live = normalized.arrivals.filter((train) => matches(train) && isUsableSubwayArrival(train, fetched, now));
     const official = live.filter((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule');
-    const scheduled = getScheduledArrivals(normalized.scheduled, alert.lineId, alert.lineName ?? alert.lineId, now)
+    const scheduled = getScheduledArrivals(normalized.scheduled, alert.lineId, alert.lineName ?? alert.lineId, now, alert.stationName)
       .filter(matches);
     const candidates = official.length ? official : scheduled.length ? scheduled : live;
     times = candidates

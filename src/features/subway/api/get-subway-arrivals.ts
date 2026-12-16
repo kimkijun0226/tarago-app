@@ -1,6 +1,7 @@
 /** @fileoverview 서버가 정규화한 역별 실시간 열차 도착정보의 계약과 조회 요청을 정의한다. */
 
 import { apiClient } from '@/shared/api/client';
+import { terminatesAtStation } from '../model/subway-direction';
 
 /** 서버 수신 시각과 남은 도착 초를 함께 제공하는 열차. etaSeconds가 null이면 안내 문구를 사용한다. */
 export interface SubwayArrival {
@@ -63,5 +64,11 @@ export async function getSubwayArrivals(
       signal,
     },
   );
-  return data;
+  // 종착 열차를 거르지 않는 이전 서버 응답에서도 탈 수 없는 열차는 표시하지 않는다.
+  return {
+    ...data,
+    arrivals: data.arrivals.filter(
+      (train) => !terminatesAtStation(train.lineId, train.destination, stationName),
+    ),
+  };
 }

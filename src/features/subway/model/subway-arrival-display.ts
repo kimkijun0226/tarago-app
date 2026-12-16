@@ -2,6 +2,7 @@
 
 import type { SubwayArrival } from '../api/get-subway-arrivals';
 import type { SubwayTimetable } from '../api/get-subway-station';
+import { terminatesAtStation } from './subway-direction';
 
 /**
  * 전역 안내는 원문으로 유지하고 그 외에는 제공된 도착 예정 초를 분·초로 표시한다.
@@ -42,9 +43,11 @@ export function getScheduledArrivals(
   lineId: string,
   lineName: string,
   now: number,
+  stationName: string,
 ): SubwayArrival[] {
   return directions.flatMap((entry) =>
     entry.trains.flatMap((train, index) => {
+      if (terminatesAtStation(lineId, train.destination, stationName)) return [];
       const departure = getScheduledDepartureAt(train.departureTime, now);
       if (!Number.isFinite(departure) || departure < now) return [];
       return [

@@ -204,7 +204,7 @@ export function SubwayArrivalSheet({
       ? scheduledDirections
       : [...new Set([...liveDirections, ...scheduledDirections])];
 
-  const scheduleArrivals = getScheduledArrivals(scheduled, line?.lineId ?? '', lineName, now);
+  const scheduleArrivals = getScheduledArrivals(scheduled, line?.lineId ?? '', lineName, now, stationName);
   const shownArrivals = usingTimetable ? scheduleArrivals : directions.flatMap((direction) => {
     const live = lineArrivals.filter((train) => train.direction === direction);
     const official = live.filter((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule');

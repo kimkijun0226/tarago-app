@@ -133,6 +133,14 @@ export const subwayDestinationKey = (name: string) =>
     .replace(/역$/, '')
     .trim();
 
+/** 이 역이 종착인 열차는 탈 수 없다. 순환하는 2·6호선은 종착역으로 표시된 역에서도 계속 운행하므로 제외하지 않는다. */
+export function terminatesAtStation(lineId: string, destination: string, stationName: string) {
+  return (
+    !['1002', '1006'].includes(lineId) &&
+    subwayDestinationKey(destination) === subwayDestinationKey(stationName)
+  );
+}
+
 /** 현재 실시간 열차뿐 아니라 시간표 전체의 종착역을 모아 개별 알림 대상을 제공한다. */
 export function subwayAlertOptions(
   line: SubwayStationLine | undefined,

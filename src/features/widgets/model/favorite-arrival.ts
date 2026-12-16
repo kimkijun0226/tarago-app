@@ -151,7 +151,7 @@ export function buildFavoriteArrival(
     const fallback =
       !trains.some((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule') && timetable
         ? getUpcomingTrains(
-            getScheduledArrivals(normalized.scheduled, item.lineId, item.title, now).filter(
+            getScheduledArrivals(normalized.scheduled, item.lineId, item.title, now, item.stationName).filter(
               (train) => matchesFavoriteSubwayTrain(item, selectedDirection, train),
             ),
           )
