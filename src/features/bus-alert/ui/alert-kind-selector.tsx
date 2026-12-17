@@ -1,8 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
+import { space } from '@/shared/ui/design';
 import type { AlertKind } from '../model/alert-form';
 import { EmptyAlertCard } from './alert-components';
 
-/** 위젯 추가처럼 두 선택지가 남은 높이를 반씩 차지하고 바로 지도 선택으로 이어진다. */
+/** 알림 종류를 고르면 바로 지도 선택으로 이어진다. */
 export function AlertKindSelector({
   transport,
   disabled,
@@ -13,7 +14,7 @@ export function AlertKindSelector({
   onChange: (value: AlertKind) => void;
 }) {
   return (
-    <View style={s.options}>
+    <View style={{ gap: space.m }}>
       {(['time', 'location'] as const).map((kind) => (
         <EmptyAlertCard
           key={kind}
@@ -26,6 +27,3 @@ export function AlertKindSelector({
     </View>
   );
 }
-const s = StyleSheet.create({
-  options: { gap: 12 },
-});

@@ -1,12 +1,13 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect, router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { Pressable, View } from 'react-native';
-import { SymbolView } from 'expo-symbols';
+import { StyleSheet, View } from 'react-native';
+import { tone } from '@/shared/ui/design';
+import { IconButton } from '@/shared/ui/tds';
 import { getNotificationHistory } from '../api/alerts';
 import { useHistoryReadCursor } from '../model/notification-read-state';
-import { alertColors as colors } from './alert-design';
-/** 헤더는 배경 없이 종과 읽지 않은 내역의 점만 표시한다. */
+
+/** 받은 알림을 다시 볼 수 있는 종과 읽지 않은 내역의 점. */
 export function AlertHistoryBell({ disabled }: { disabled: boolean }) {
   const [focused, setFocused] = useState(false);
   useFocusEffect(
@@ -26,38 +27,17 @@ export function AlertHistoryBell({ disabled }: { disabled: boolean }) {
   const id = latest.data?.items[0]?.id;
   const unread = !!id && read.data !== undefined && BigInt(id) > BigInt(read.data);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={unread ? '읽지 않은 알림 내역 보기' : '알림 내역 보기'}
-      disabled={disabled}
-      onPress={() => router.push('/notification-history')}
-      style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: disabled ? 0.4 : pressed ? 0.6 : 1,
-      })}
-    >
-      <SymbolView
+    <View>
+      <IconButton
         name={{ ios: 'bell', android: 'notifications_none' }}
-        size={23}
-        tintColor={colors.accent}
+        label={unread ? '읽지 않은 알림 내역 보기' : '알림 내역 보기'}
+        disabled={disabled}
+        onPress={() => router.push('/notification-history')}
       />
-      {unread && (
-        <View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            right: 7,
-            top: 6,
-            width: 8,
-            height: 8,
-            borderRadius: 99,
-            backgroundColor: colors.highlight,
-          }}
-        />
-      )}
-    </Pressable>
+      {unread && <View pointerEvents="none" style={s.dot} />}
+    </View>
   );
 }
+const s = StyleSheet.create({
+  dot: { position: 'absolute', right: 8, top: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: tone.danger },
+});

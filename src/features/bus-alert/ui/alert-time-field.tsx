@@ -1,11 +1,10 @@
-import { ListRow, palette, typography } from '@/shared/ui/tds';
+import { round, space, tone, type } from '@/shared/ui/design';
+import { Button } from '@/shared/ui/tds';
 import { MotionModal } from '@/shared/ui/motion';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AlertIconButton } from './alert-components';
-import { alertColors as colors } from './alert-design';
 
 /** 한국 시간 예약을 편집한다. 휠은 전체 너비로 열어 작은 화면에서도 시간 열이 잘리지 않게 한다. */
 export function AlertTimeRange({
@@ -40,7 +39,7 @@ export function AlertTimeRange({
         timeZoneName="Asia/Seoul"
         is24Hour
         themeVariant="light"
-        accentColor={colors.accent}
+        accentColor={tone.accent}
         disabled={disabled}
         style={{ width: '100%' }}
         onDismiss={close}
@@ -56,25 +55,22 @@ export function AlertTimeRange({
     ) : null;
   return (
     <>
-      <View style={{ marginHorizontal: -20 }}>
+      <View style={s.range}>
         {(['startTime', 'endTime'] as const).map((field) => {
           const time = field === 'startTime' ? startTime : endTime;
           const name = field === 'startTime' ? '시작' : '종료';
           return (
-            <ListRow
+            <Pressable
               key={field}
-              title={`${name} 시간`}
+              accessibilityRole="button"
               accessibilityLabel={`${name} 시간 선택, ${time.replace(':', ' : ')}`}
               disabled={disabled}
               onPress={() => setActive(field)}
-              arrow
-              right={
-                <Text style={[typography.t4, { fontWeight: '700', color: palette.blue500, fontVariant: ['tabular-nums'] }]}>
-                  {time}
-                </Text>
-              }
-              style={{ paddingVertical: 12, borderRadius: 0 }}
-            />
+              style={({ pressed }) => [s.time, pressed && { backgroundColor: tone.pressed }, disabled && { opacity: 0.4 }]}
+            >
+              <Text style={type.body}>{name}</Text>
+              <Text style={[type.display, s.clock]}>{time}</Text>
+            </Pressable>
           );
         })}
       </View>
@@ -96,33 +92,12 @@ export function AlertTimeRange({
               accessibilityLabel="시간 선택 닫기"
               onPress={close}
             />
-            <View
-              style={{
-                backgroundColor: colors.surface,
-                borderRadius: 16,
-                marginHorizontal: 12,
-                marginBottom: Math.max(12, insets.bottom),
-                padding: 20,
-                paddingBottom: 20,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Text style={{ fontSize: 16, fontWeight: '600', color: colors.text }}>
-                  {active === 'endTime' ? '종료' : '시작'}
-                </Text>
-                <AlertIconButton
-                  name={{ ios: 'checkmark', android: 'check' }}
-                  label="시간 선택 완료"
-                  onPress={close}
-                />
-              </View>
+            <View style={[s.sheet, { marginBottom: Math.max(space.s, insets.bottom) }]}>
+              <Text accessibilityRole="header" style={type.title}>
+                {active === 'endTime' ? '언제까지 받을까요?' : '언제부터 받을까요?'}
+              </Text>
               {picker}
+              <Button title="완료" accessibilityLabel="시간 선택 완료" onPress={close} />
             </View>
           </View>
         </MotionModal>
@@ -132,3 +107,10 @@ export function AlertTimeRange({
     </>
   );
 }
+
+const s = StyleSheet.create({
+  range: { flexDirection: 'row', gap: space.s },
+  time: { flex: 1, padding: space.m, borderRadius: round.control, backgroundColor: tone.well },
+  clock: { fontVariant: ['tabular-nums'] },
+  sheet: { marginHorizontal: space.s, padding: space.l, gap: space.m, borderRadius: round.card, backgroundColor: tone.card },
+});

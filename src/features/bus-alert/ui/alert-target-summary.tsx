@@ -1,42 +1,31 @@
-import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { space, tone, type } from '@/shared/ui/design';
+import { Card, IconBadge } from '@/shared/ui/tds';
 import { TransportIcon } from '@/shared/ui/transport-icon';
-import { alertColors as c } from './alert-design';
 
-/** 설정 대상과 현재 도착정보를 한 카드에서 확인한다. */
+/** 지금 설정하는 대상이 무엇인지 맨 위에서 확인한다. */
 export function AlertTargetSummary({
   transport,
   title,
   subtitle,
-  children,
 }: {
   transport: 'bus' | 'subway';
   title: string;
   subtitle: string;
-  children?: ReactNode;
 }) {
   return (
-    <View style={s.card}>
-      <View style={s.heading}>
-        <TransportIcon transport={transport} size={24} tintColor={c.accent} />
-        <View style={s.text}>
-          <Text style={s.title}>{title}</Text>
-          <Text style={s.subtitle}>{subtitle}</Text>
-        </View>
+    <Card style={s.card}>
+      <IconBadge>
+        <TransportIcon transport={transport} size={24} tintColor={tone.accent} />
+      </IconBadge>
+      <View style={s.text}>
+        <Text style={type.title}>{title}</Text>
+        <Text style={type.body}>{subtitle}</Text>
       </View>
-      {children}
-    </View>
+    </Card>
   );
 }
 const s = StyleSheet.create({
-  card: {
-    padding: 20,
-    borderRadius: 22,
-    backgroundColor: c.surface,
-    gap: 12,
-  },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  text: { flex: 1, minWidth: 0, gap: 4 },
-  title: { fontSize: 18, lineHeight: 25, fontWeight: '700', color: c.text },
-  subtitle: { fontSize: 13, lineHeight: 19, color: c.secondaryText },
+  card: { flexDirection: 'row', alignItems: 'center', padding: space.m },
+  text: { flex: 1, minWidth: 0 },
 });

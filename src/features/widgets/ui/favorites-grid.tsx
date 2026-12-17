@@ -2,19 +2,20 @@ import { ArrivalTimeIndicator, useArrivalTimeRefreshing } from '@/shared/ui/arri
 import { EditWiggle } from '@/shared/ui/edit-wiggle';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import Sortable, { type SortableGridRenderItem } from 'react-native-sortables';
-import Animated, { LinearTransition, FadeOut, useSharedValue, useAnimatedStyle, withTiming, withSpring, ReduceMotion, type AnimatedRef } from 'react-native-reanimated';
+import Animated, { FadeOut, useSharedValue, useAnimatedStyle, withTiming, withSpring, ReduceMotion, type AnimatedRef } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { Image } from 'expo-image';
+import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { appColors as c } from '@/shared/ui/theme';
+import { round, space, tone, type } from '@/shared/ui/design';
+import { IconBadge, IconButton, palette } from '@/shared/ui/tds';
 import { TransportIcon } from '@/shared/ui/transport-icon';
 import { useWidgetArrival } from '../model/use-widget-arrival';
 import type { WidgetTarget } from '../model/widget-configuration';
 
 type Cell = { id: string; target?: WidgetTarget };
 
-/** 원 아래 이름 세 줄이 차지하는 높이. */
-const LABEL_HEIGHT = 56;
+/** 목록은 한 줄에 하나, 카드는 두 개씩 보여준다. */
+type Layout = 'list' | 'cards';
 
 function feedback(kind: 'lift' | 'move' | 'drop') {
   const task =
@@ -39,7 +40,7 @@ function feedback(kind: 'lift' | 'move' | 'drop') {
 /** 추가 칸은 고정하고 저장된 시간표만 그룹 안에서 정렬한다. */
 export function FavoritesGrid({
   items,
-  columns,
+  layout,
   editing,
   onEdit,
   onCancelEdit,
@@ -51,7 +52,7 @@ export function FavoritesGrid({
   scrollableRef,
 }: {
   items: WidgetTarget[];
-  columns: 2 | 3 | 4;
+  layout: Layout;
   editing: boolean;
   onEdit: () => void;
   onCancelEdit: () => void;
@@ -72,17 +73,15 @@ export function FavoritesGrid({
   const lastLift = useRef(0);
   const suppressTapUntil = useRef(0);
   const lastMoveFeedback = useRef(0);
-  const columnGap = columns === 2 ? 20 : columns === 3 ? 16 : 12;
-  const diameter = Math.max(1, (width - columnGap * (columns - 1)) / columns);
+  const columns = layout === 'cards' ? 2 : 1;
+  const columnGap = columns === 2 ? space.s : 0;
+  const cellWidth = Math.max(1, (width - columnGap) / columns);
   const cells = useMemo<Cell[]>(
     () => [
       ...ordered.map((target) => ({ id: target.id, target })),
-      ...Array.from(
-        { length: Math.max(columns, ordered.length + 1) - ordered.length },
-        (_, index) => ({ id: `add:${index}` }),
-      ),
+      { id: 'add' },
     ],
-    [ordered, columns],
+    [ordered],
   );
   const addScale = useSharedValue(1);
   const addMotion = useAnimatedStyle(() => ({ transform: [{ scale: addScale.get() }] }));
@@ -97,9 +96,7 @@ export function FavoritesGrid({
 
   const renderItem = useCallback<SortableGridRenderItem<Cell>>(
     ({ item, index }) => (
-      <Animated.View
-        style={{ width: diameter, height: diameter + LABEL_HEIGHT }}
-      >
+      <View style={{ width: cellWidth }}>
         {item.target ? (
           <View onTouchStart={(event) => event.stopPropagation()}>
             <Sortable.Handle>
@@ -122,27 +119,26 @@ export function FavoritesGrid({
                 accessibilityLabel={`${item.target.title} ${item.target.stationName}${editing ? ' 순서 변경' : ' 상세 보기'}`}
                 accessibilityHint="길게 누른 채 움직이면 순서를 바꿀 수 있어요"
               >
-                <EditWiggle active={editing} index={index}>
-                  <Arrival item={item.target} diameter={diameter} />
+                <EditWiggle active={editing} index={index} amplitude={layout === 'cards' ? 1 : 0.5}>
+                  <Arrival item={item.target} layout={layout} editing={editing} />
                 </EditWiggle>
               </Sortable.Touchable>
             </Sortable.Handle>
             {editing && (
-              <Pressable
-                disabled={disabled}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.target.title} 즐겨찾기 삭제`}
-                hitSlop={10}
-                onPress={() => {
-                  if (item.target) {
-                    feedback('drop');
-                    onRemove(item.target);
-                  }
-                }}
-                style={s.remove}
-              >
-                <Text style={s.close}>×</Text>
-              </Pressable>
+              <View style={[s.remove, layout === 'cards' && s.removeCard]}>
+                <IconButton
+                  name={{ ios: 'trash.fill', android: 'delete' }}
+                  label={`${item.target.title} 즐겨찾기 삭제`}
+                  color={tone.danger}
+                  disabled={disabled}
+                  onPress={() => {
+                    if (item.target) {
+                      feedback('drop');
+                      onRemove(item.target);
+                    }
+                  }}
+                />
+              </View>
             )}
           </View>
         ) : (
@@ -153,28 +149,31 @@ export function FavoritesGrid({
               accessibilityRole="button"
               accessibilityLabel={editing ? '즐겨찾기 수정 취소' : '즐겨찾기 추가'}
               onTouchStart={(event) => event.stopPropagation()}
-              onPressIn={() => addScale.set(withTiming(0.93, { duration: 200, reduceMotion: ReduceMotion.System }))}
+              onPressIn={() => addScale.set(withTiming(0.98, { duration: 200, reduceMotion: ReduceMotion.System }))}
               onPressOut={() => addScale.set(withSpring(1, { damping: 12, stiffness: 320, reduceMotion: ReduceMotion.System }))}
               onPress={editing ? onCancelEdit : onAdd}
-              style={[s.add, { width: diameter, opacity: editing ? 0.35 : 1 }]}
+              style={({ pressed }) => [layout === 'cards' ? s.addCard : s.listRow, pressed && { backgroundColor: tone.pressed }, { opacity: editing ? 0.4 : 1 }]}
             >
-              <Text style={s.plus}>+</Text>
+              <IconBadge>
+                <SymbolView name={{ ios: 'plus', android: 'add' }} size={20} weight="semibold" tintColor={tone.accent} />
+              </IconBadge>
+              <Text style={[type.strong, { color: tone.accentText }]}>추가하기</Text>
             </Pressable>
             </Animated.View>
           </Sortable.Handle>
         )}
-      </Animated.View>
+      </View>
     ),
-    [addMotion, addScale, beginEditing, diameter, disabled, editing, onOpen, onRemove, onAdd, onCancelEdit, onEdit],
+    [addMotion, addScale, beginEditing, cellWidth, disabled, editing, onOpen, onRemove, onAdd, onCancelEdit, onEdit, layout],
   );
   return (
-    <View style={s.grid} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <Sortable.Grid
         data={cells}
         renderItem={renderItem}
         columns={columns}
         customHandle
-        rowGap={columns === 2 ? 24 : 18}
+        rowGap={columns === 2 ? space.s : 0}
         columnGap={columnGap}
         strategy="insert"
         scrollableRef={scrollableRef}
@@ -223,115 +222,80 @@ export function FavoritesGrid({
     </View>
   );
 }
-/** 확대 값은 그리드에서 공유해 드래그 포털로 옮겨질 때도 복귀 애니메이션을 이어간다. */
-function Arrival({ item, diameter }: { item: WidgetTarget; diameter: number }) {
+/** 저장한 노선 하나의 이름·장소·방면과 남은 시간. 시간은 지도와 같은 분·초 형식으로 쓴다. */
+function Arrival({ item, layout, editing }: { item: WidgetTarget; layout: Layout; editing: boolean }) {
   const { direction, time, color, remainingSeconds, loading } = useWidgetArrival(item);
   const refreshing = useArrivalTimeRefreshing();
   const showLoading = (loading || refreshing) && remainingSeconds === null &&
     (time === '—' || /오류|갱신/.test(time));
   const title = item.transport === 'subway' && item.expressOnly ? `${item.title} · 급행` : item.title;
-  const textScale = Math.max(1, Math.min(1.35, diameter / 80));
-  const minutes = time.match(/\d+분/)?.[0];
-  const timer =
-    remainingSeconds !== null && remainingSeconds > 0
-      ? `${Math.floor(remainingSeconds / 60)}:${String(Math.floor(remainingSeconds % 60)).padStart(2, '0')}`
-      : null;
   const firstDeparture = time.startsWith('첫차 출발 전') ? time.match(/\b\d{2}:\d{2}\b/)?.[0] : undefined;
-  const status = time === '운행 종료' ? '운행\n종료' : showLoading && remainingSeconds === null ? '' :
-    remainingSeconds !== null ? null : firstDeparture ? null :
-      /오류|갱신/.test(time) ? '갱신\n지연' : time.split('\n')[0];
-  const big = remainingSeconds !== null ? timer ?? minutes ?? time : firstDeparture;
-  const caption = remainingSeconds === null && firstDeparture ? '첫차' :
+  const value = remainingSeconds !== null ? remainingTime(remainingSeconds) :
+    firstDeparture ?? (time === '—' ? '정보 없음' : /오류|갱신/.test(time) ? '갱신 지연' : time.split('\n')[0]);
+  const caption = remainingSeconds === null ? (firstDeparture ? '첫차' : '') :
     time.includes('배차') ? '배차 예상' : /예상|약/.test(time) ? '예상' : '';
-  const heading = direction.split(' · ').at(-1)?.trim() ?? direction;
+  const goal = direction.split(' · ').at(-1)?.trim() ?? direction;
+  const heading = !goal || /(행|방면|방향|선|순환)$/.test(goal) ? goal : `${goal} 방면`;
   const place = item.transport === 'subway' ? `${item.stationName.replace(/역$/, '')}역` : item.stationName;
-  return (
-    <Animated.View
-      layout={LinearTransition.duration(280)}
-      style={[s.tile, { width: diameter }]}
-      accessibilityLabel={`${title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : time}`}
-    >
-      <View style={[s.ring, { width: diameter, height: diameter }]}>
-        <Image
-          source={{ uri: ringImage(color, remainingSeconds, remainingSeconds === null) }}
-          style={StyleSheet.absoluteFill}
-          contentFit="contain"
-          cachePolicy="memory"
-          transition={150}
-          accessible={false}
-        />
-        <TransportIcon transport={item.transport} size={Math.round(13 * textScale)} tintColor={color} />
-        {showLoading ? (
-          <View pointerEvents="none" style={s.timeLoader}>
-            <ArrivalTimeIndicator />
-          </View>
-        ) : status !== null ? (
-          <Text style={[s.status, { fontSize: 13 * textScale, lineHeight: 16 * textScale }]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>
-            {status}
-          </Text>
-        ) : (
-          <Text style={[s.time, { fontSize: 18 * textScale, lineHeight: 23 * textScale }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-            {big}
-          </Text>
-        )}
-        {!showLoading && caption ? <Text style={s.caption} numberOfLines={1}>{caption}</Text> : null}
+  const imminent = remainingSeconds === null ? /^곧|^(도착|진입)/.test(value) : remainingSeconds <= 60;
+  const known = remainingSeconds !== null || Boolean(firstDeparture) || imminent;
+  const timeColor = !known ? palette.grey500 : caption ? palette.grey800 :
+    imminent ? tone.danger : tone.accent;
+  const arrival = showLoading ? (
+    <View pointerEvents="none" style={s.timeLoader}><ArrivalTimeIndicator /></View>
+  ) : (
+    <>
+      <Text style={[known ? type.number : type.strong, { color: timeColor }]} numberOfLines={1}>{value}</Text>
+      {caption ? <Text style={type.body} numberOfLines={1}>{caption}</Text> : null}
+    </>
+  );
+  const icon = (
+    <IconBadge color={tint(color)}>
+      <TransportIcon transport={item.transport} size={24} tintColor={color} />
+    </IconBadge>
+  );
+  const label = `${title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : time}`;
+  if (layout === 'cards') return (
+    <View style={s.card} accessibilityLabel={label}>
+      {icon}
+      <View>
+        <Text style={type.title} numberOfLines={1}>{title}</Text>
+        <Text style={type.body} numberOfLines={1}>{place}</Text>
+        <Text style={type.body} numberOfLines={1}>{heading}</Text>
       </View>
-      <Text style={s.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-        {title}
-      </Text>
-      <Text style={s.station} numberOfLines={1} ellipsizeMode="tail">{place}</Text>
-      <Text style={s.station} numberOfLines={1} ellipsizeMode="tail">{heading}</Text>
-    </Animated.View>
+      <View style={s.cardTime}>{arrival}</View>
+    </View>
+  );
+  return (
+    <View style={s.listRow} accessibilityLabel={label}>
+      {icon}
+      <View style={{ flex: 1 }}>
+        <Text style={type.title} numberOfLines={1}>{title}</Text>
+        <Text style={type.body} numberOfLines={2}>{place}</Text>
+        <Text style={type.body} numberOfLines={2}>{heading}</Text>
+      </View>
+      <View style={[s.listTime, editing && { opacity: 0 }]}>{arrival}</View>
+    </View>
   );
 }
-/** 5분 이하에서 원을 줄여 도착이 가까운 항목을 강조한다. */
-function ringImage(color: string, seconds: number | null, unavailable: boolean) {
-  const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : '#2869DB';
-  const progress = seconds === null ? 1 : Math.min(1, Math.max(0, Math.ceil(seconds / 60) / 5));
-  const circumference = 2 * Math.PI * 46;
-  const track = 0.82 * circumference;
-  const offset = -(0.09 + 0.82 * (1 - progress)) * circumference;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><g fill="none" stroke="${tint}" stroke-width="5.5" stroke-linecap="round" transform="rotate(-90 50 50)"><circle cx="50" cy="50" r="46" opacity="0.12" stroke-dasharray="${track} ${circumference}" stroke-dashoffset="${-0.09 * circumference}"/>${progress > 0 ? `<circle cx="50" cy="50" r="46" opacity="${unavailable ? 0.25 : 1}" stroke-dasharray="${track * progress} ${circumference}" stroke-dashoffset="${offset}"/>` : ''}</g></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+
+function remainingTime(seconds: number) {
+  if (seconds <= 60) return '곧 도착';
+  return seconds <= 600 ? `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초` : `${Math.ceil(seconds / 60)}분`;
+}
+
+/** 노선 색은 유지하고 바탕만 옅게 쓴다. */
+function tint(color: string) {
+  return /^#[0-9a-f]{6}$/i.test(color) ? `${color}1F` : tone.accentWell;
 }
 
 const s = StyleSheet.create({
-  grid: { paddingTop: 14, paddingBottom: 12 },
-  remove: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: c.danger,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: c.surface,
-  },
-  close: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    lineHeight: 20,
-    includeFontPadding: false,
-    fontWeight: '600',
-  },
-  row: { flexDirection: 'row', gap: 12 },
-  add: {
-    aspectRatio: 1,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.secondarySurface,
-  },
-  plus: { color: c.accent, fontSize: 30, fontWeight: '300', lineHeight: 36 },
-  tile: { alignItems: 'center' },
-  ring: { alignItems: 'center', justifyContent: 'center', gap: 1, marginBottom: 8 },
-  timeLoader: { height: 23, justifyContent: 'center' },
-  time: { color: c.text, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'], maxWidth: '76%' },
-  status: { color: c.secondaryText, fontWeight: '700', textAlign: 'center', maxWidth: '76%' },
-  caption: { color: c.secondaryText, fontSize: 9, lineHeight: 11 },
-  title: { color: c.text, fontSize: 13, lineHeight: 18, fontWeight: '700', textAlign: 'center', maxWidth: '100%' },
-  station: { color: c.secondaryText, fontSize: 11, lineHeight: 15, textAlign: 'center', maxWidth: '100%' },
+  listRow: { minHeight: 80, flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.s, borderRadius: round.control },
+  listTime: { alignItems: 'flex-end' },
+  card: { minHeight: 240, padding: space.m, gap: space.m, borderRadius: round.control, backgroundColor: tone.well },
+  cardTime: { minHeight: 52 },
+  addCard: { minHeight: 240, gap: space.s, alignItems: 'center', justifyContent: 'center', borderRadius: round.control, backgroundColor: tone.well },
+  timeLoader: { height: 28, justifyContent: 'center' },
+  remove: { position: 'absolute', top: 24, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
+  removeCard: { top: space.m, right: space.m },
 });

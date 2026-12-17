@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SymbolView } from 'expo-symbols';
-import { appColors as c, appType } from './theme';
+import { space, type } from './design';
 
-/** 바깥 여백은 화면 본문에 맞추고, 뒤로가기 아이콘에는 추가 좌우 패딩을 넣지 않는다. */
+/** 탭 화면은 큰 제목, 하위 화면은 뒤로가기와 작은 제목을 쓴다. 좌우 여백은 화면 본문에 맞춘다. */
 export function AppHeader({
   title,
   onBack,
@@ -11,7 +11,6 @@ export function AppHeader({
   disabled = false,
   large = false,
   right,
-  titleVisual,
 }: {
   title: string;
   onBack?: () => void;
@@ -19,47 +18,36 @@ export function AppHeader({
   disabled?: boolean;
   large?: boolean;
   right?: ReactNode;
-  titleVisual?: ReactNode;
 }) {
   return (
-    <View style={s.row}>
+    <View style={[s.row, large && s.largeRow]}>
       {onBack ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={backLabel}
           disabled={disabled}
           onPress={onBack}
-          hitSlop={{ left: 12, right: 10, top: 0, bottom: 0 }}
+          hitSlop={{ left: space.m, right: space.s }}
           style={s.back}
         >
           <SymbolView
             name={{ ios: 'chevron.left', android: 'arrow_back' }}
             size={20}
-            tintColor={c.text}
+            weight="semibold"
+            tintColor={type.display.color}
           />
         </Pressable>
       ) : null}
-      <View style={s.titleArea}>
-        {titleVisual ?? (
-          <Text accessibilityRole="header" numberOfLines={1} style={[s.title, large && s.large]}>
-            {title}
-          </Text>
-        )}
-      </View>
+      <Text accessibilityRole="header" numberOfLines={1} style={[large ? type.display : type.strong, s.title]}>
+        {title}
+      </Text>
       {right}
     </View>
   );
 }
 const s = StyleSheet.create({
-  row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  back: { width: 22, height: 44, alignItems: 'flex-start', justifyContent: 'center' },
-  titleArea: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
-  title: {
-    ...appType.title,
-    lineHeight: 28,
-    color: c.text,
-    includeFontPadding: false,
-    textAlignVertical: 'center',
-  },
-  large: { ...appType.largeTitle, lineHeight: 35 },
+  row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.s },
+  largeRow: { minHeight: 64 },
+  back: { width: 24, height: 48, alignItems: 'flex-start', justifyContent: 'center' },
+  title: { flex: 1, minWidth: 0 },
 });

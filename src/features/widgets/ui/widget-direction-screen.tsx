@@ -1,11 +1,12 @@
 import { ListSkeleton } from '@/shared/ui/loading-skeleton';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SetupHeader } from '@/shared/ui/setup-header';
-import { TransportIcon } from '@/shared/ui/transport-icon';
-import { appColors as c } from '@/shared/ui/theme';
+import { space, tone, type } from '@/shared/ui/design';
+import { BottomBar, Button, Card } from '@/shared/ui/tds';
+import { AlertTargetSummary } from '@/features/bus-alert/ui/alert-target-summary';
 import { useRecoveryStore } from '@/shared/model/recovery-store';
 import { useSubwayStation, useSubwayTimetable } from '@/features/subway/model/use-subway-station';
 import { useSubwayArrivals } from '@/features/subway/model/use-subway-arrivals';
@@ -94,84 +95,52 @@ export function WidgetDirectionScreen() {
         />
       </View>
       <ScrollView contentContainerStyle={s.content}>
-        <View style={s.station}>
-          <TransportIcon transport="subway" size={24} tintColor={c.accent} />
-          <Text style={s.name}>{stationName.replace(/역$/, '')}역</Text>
-          <Text style={s.line}>{line?.lineName ?? params.lineName}</Text>
-        </View>
+        <AlertTargetSummary
+          transport="subway"
+          title={`${stationName.replace(/역$/, '')}역`}
+          subtitle={line?.lineName ?? params.lineName ?? ''}
+        />
         {station.isLoading || (options.length <= 1 && (live.isLoading || timetable.isLoading)) ? (
-          <ListSkeleton rows={3} />
+          <Card><ListSkeleton rows={3} /></Card>
         ) : null}
         {line && !(options.length <= 1 && (live.isLoading || timetable.isLoading)) && (
-          <SubwayDestinationPicker
+          <Card><SubwayDestinationPicker
             options={options}
             value={direction}
             onChange={setDirection}
             supportsExpress={(target) => hasSubwayExpress(line, live.data?.arrivals ?? [], timetable.data?.directions, target)}
             disabled={busy || !hydrated}
-          />
+          /></Card>
         )}
         {(station.isError || (options.length <= 1 && live.isError && timetable.isError)) && (
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            variant="surface"
+            title="방면 다시 조회"
             onPress={() => {
               void station.refetch();
               void live.refetch();
               void timetable.refetch();
             }}
-          >
-            <Text style={s.retry}>방면 다시 조회</Text>
-          </Pressable>
+          />
         )}
         {!station.isPending && !station.isError && !line && (
-          <Text style={s.status}>호선을 다시 선택해주세요.</Text>
+          <Text style={type.body}>호선을 다시 선택해주세요.</Text>
         )}
       </ScrollView>
-      <View style={s.footer}>
-        <Pressable
-          accessibilityRole="button"
+      <BottomBar>
+        <Button
+          title="즐겨찾기 추가"
           accessibilityLabel="선택한 행선지 즐겨찾기 추가"
-          disabled={
-            !line ||
-            !direction.direction ||
-            direction.destinations?.length === 0 ||
-            busy ||
-            !hydrated
-          }
+          busy={busy}
+          disabled={!line || !direction.direction || direction.destinations?.length === 0 || !hydrated}
           onPress={() => void choose()}
-          style={[
-            s.add,
-            (!line ||
-              !direction.direction ||
-              direction.destinations?.length === 0 ||
-              busy ||
-              !hydrated) &&
-              s.inactive,
-          ]}
-        >
-          <Text style={s.addText}>{busy ? '추가 중' : '즐겨찾기 추가'}</Text>
-        </Pressable>
-      </View>
+        />
+      </BottomBar>
     </SafeAreaView>
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.surface },
-  header: { paddingHorizontal: 16, paddingTop: 4 },
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 16 },
-  footer: { paddingHorizontal: 16, paddingVertical: 10 },
-  add: {
-    backgroundColor: c.accent,
-    borderRadius: 16,
-    minHeight: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  inactive: { opacity: 0.4 },
-  addText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-  station: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  name: { fontSize: 19, fontWeight: '700', color: c.text },
-  line: { fontSize: 14, color: c.accent },
-  retry: { fontSize: 14, color: c.accent, paddingVertical: 12 },
-  status: { fontSize: 14, color: c.secondaryText },
+  page: { flex: 1, backgroundColor: tone.page },
+  header: { paddingHorizontal: space.m },
+  content: { paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },
 });

@@ -1,4 +1,3 @@
-import { AlertToggle } from './alert-toggle';
 import Animated, {
   Easing,
   ReduceMotion,
@@ -6,69 +5,24 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
+import { round, space, tone, type } from '@/shared/ui/design';
 import { SetupHeader } from '@/shared/ui/setup-header';
+import { IconBadge, IconButton, palette, Switch } from '@/shared/ui/tds';
 import { useRecoveryStore } from '@/shared/model/recovery-store';
 import Sortable from 'react-native-sortables';
 import { AlertSetupPreview } from './alert-setup-preview';
 import { TransportIcon } from '@/shared/ui/transport-icon';
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ensureProximityPermission } from '../model/alert-runtime';
 import { showAlertError } from '../model/alert-error-dialog';
+import type { alertConditions } from '../model/alert-conditions';
 import { SymbolView } from 'expo-symbols';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useAppStore } from '@/shared/model/app-store';
 import { WEEKDAYS, WEEKDAY_ORDER } from '../model/alert-form';
-import { alertColors as colors } from './alert-design';
-import { createStyles } from './alert-screen-styles';
 
-const styles = createStyles(colors);
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-/** 글자 없이 표시하되 스크린 리더에는 동작 이름을 제공한다. */
-export function AlertIconButton({
-  name,
-  label,
-  onPress,
-  disabled = false,
-  warning = false,
-  compact = false,
-  plain = false,
-}: {
-  name: ComponentProps<typeof SymbolView>['name'];
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  warning?: boolean;
-  compact?: boolean;
-  plain?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={compact ? 6 : undefined}
-      style={({ pressed }) => ({
-        width: compact ? 32 : 44,
-        height: compact ? 32 : 44,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: pressed && !plain ? colors.secondarySurface : 'transparent',
-        opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
-      })}
-    >
-      <SymbolView
-        name={name}
-        size={compact ? 16 : 21}
-        tintColor={warning ? colors.warning : colors.accent}
-      />
-    </Pressable>
-  );
-}
 
 /** 빈 목록에서 지도로 이어지는 추가 카드. 새로고침은 페이지 헤더에만 둔다. */
 export function EmptyAlertCard({
@@ -88,7 +42,6 @@ export function EmptyAlertCard({
   const scale = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
-    backgroundColor: colors.surface,
   }));
   const animatePress = (value: number) => {
     scale.set(
@@ -127,58 +80,17 @@ export function EmptyAlertCard({
       onPress={() => void beginSelection()}
       onPressIn={() => animatePress(0.985)}
       onPressOut={() => animatePress(1)}
-      style={[
-        styles.card,
-        {
-          padding: 0,
-          borderRadius: 24,
-          opacity: disabled ? 0.4 : 1,
-        },
-        pressStyle,
-      ]}
+      style={[s.choiceCard, { opacity: disabled ? 0.4 : 1 }, pressStyle]}
     >
       <AlertSetupPreview transport={transport} kind={kind} preparing={preparing} />
     </AnimatedPressable>
   );
 }
 
-export function AlertPrimaryButton({
-  title,
-  onPress,
-  busy = false,
-}: {
-  title: string;
-  onPress: () => void;
-  busy?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
-      onPress={onPress}
-      style={({ pressed }) => ({
-        minHeight: 56,
-        borderRadius: 16,
-        padding: 16,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: colors.accent,
-        opacity: busy ? 0.6 : pressed ? 0.8 : 1,
-      })}
-    >
-      {busy ? (
-        <ActivityIndicator color={colors.onAccent} />
-      ) : (
-        <Text style={{ color: colors.onAccent, fontSize: 17, fontWeight: '700' }}>{title}</Text>
-      )}
-    </Pressable>
-  );
-}
-
 export function AlertPageHeader({
   transport,
   editing,
+  saved,
   busy,
   onBack,
   onDelete,
@@ -188,44 +100,39 @@ export function AlertPageHeader({
   kind: 'time' | 'location';
   onDelete?: () => void;
   editing: boolean;
+  /** 이미 저장한 알림을 고치는 중인지 여부. */
+  saved: boolean;
   busy: boolean;
   onBack: () => void;
 }) {
   return (
-    <View style={{ gap: 20 }}>
-      <SetupHeader
-        current={editing ? 2 : 0}
-        labels={['알림 종류', '지도 선택', '알림 설정']}
-        headerTitle={'알림 추가'}
-        title={
-          editing
-            ? `${transport === 'bus' ? '버스' : '지하철'} 알림을 ${kind === 'time' ? '언제' : '어디에서'} 받을까요?`
-            : '어떤 알림을 받을까요?'
-        }
-        onBack={onBack}
-        right={
-          onDelete ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="알림 삭제"
-              disabled={busy}
-              onPress={onDelete}
-              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <SymbolView
-                name={{ ios: 'trash', android: 'delete_outline' }}
-                size={22}
-                tintColor="#E5484D"
-              />
-            </Pressable>
-          ) : undefined
-        }
-        disabled={busy}
-      />
-    </View>
+    <SetupHeader
+      current={editing ? 2 : 0}
+      labels={['알림 종류', '지도 선택', '알림 설정']}
+      headerTitle={saved ? '알림 수정' : '알림 추가'}
+      title={
+        editing
+          ? `${transport === 'bus' ? '버스' : '지하철'} 알림을 ${kind === 'time' ? '언제' : '어디에서'} 받을까요?`
+          : '어떤 알림을 받을까요?'
+      }
+      onBack={onBack}
+      right={
+        onDelete ? (
+          <IconButton
+            name={{ ios: 'trash', android: 'delete_outline' }}
+            label="알림 삭제"
+            color={tone.danger}
+            disabled={busy}
+            onPress={onDelete}
+          />
+        ) : undefined
+      }
+      disabled={busy}
+    />
   );
 }
 
+/** 선택 전후에 크기와 굵기를 바꾸지 않고 색으로만 구분한다. */
 export function AlertChoice({
   label,
   selected,
@@ -244,18 +151,23 @@ export function AlertChoice({
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
-        styles.chip,
-        selected && styles.selectedChip,
-        {
-          opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
-        },
+        s.option,
+        selected ? s.selected : pressed && s.pressed,
+        disabled && s.disabled,
       ]}
     >
-      <Text style={[styles.chipText, selected && styles.selectedChipText]}>{label}</Text>
+      <Text style={[type.strong, selected && s.selectedText]}>{label}</Text>
     </Pressable>
   );
 }
 
+const DAY_PRESETS = [
+  { label: '평일', days: [1, 2, 3, 4, 5] },
+  { label: '주말', days: [0, 6] },
+  { label: '매일', days: [0, 1, 2, 3, 4, 5, 6] },
+];
+
+/** 자주 쓰는 묶음은 한 번에 고르고, 아래에서 요일을 하나씩 바꾼다. */
 export function AlertWeekdays({
   days,
   onChange,
@@ -266,30 +178,44 @@ export function AlertWeekdays({
   disabled?: boolean;
 }) {
   return (
-    <View style={styles.weekdays}>
-      {WEEKDAY_ORDER.map((day) => (
-        <Pressable
-          key={day}
-          accessibilityRole="button"
-          accessibilityLabel={`${WEEKDAYS[day]}요일`}
-          accessibilityState={{ selected: days.includes(day), disabled }}
-          disabled={disabled}
-          hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-          onPress={() =>
-            onChange(days.includes(day) ? days.filter((d) => d !== day) : [...days, day].sort())
-          }
-          style={({ pressed }) => [
-            styles.weekday,
-            { opacity: disabled ? 0.4 : pressed ? 0.7 : 1, transform: [] },
-          ]}
-        >
-          <View style={[styles.weekdayCircle, days.includes(day) && styles.selectedChip]}>
-            <Text style={[styles.chipText, days.includes(day) && styles.selectedChipText]}>
-              {WEEKDAYS[day]}
-            </Text>
+    <View style={{ gap: space.s }}>
+      <View style={s.options}>
+        {DAY_PRESETS.map((preset) => (
+          <View key={preset.label} style={{ flex: 1 }}>
+            <AlertChoice
+              label={preset.label}
+              selected={[...days].sort().join() === preset.days.join()}
+              disabled={disabled}
+              onPress={() => onChange(preset.days)}
+            />
           </View>
-        </Pressable>
-      ))}
+        ))}
+      </View>
+      <View style={s.options}>
+        {WEEKDAY_ORDER.map((day) => {
+          const selected = days.includes(day);
+          return (
+            <Pressable
+              key={day}
+              accessibilityRole="button"
+              accessibilityLabel={`${WEEKDAYS[day]}요일`}
+              accessibilityState={{ selected, disabled }}
+              disabled={disabled}
+              hitSlop={{ left: 4, right: 4 }}
+              onPress={() =>
+                onChange(selected ? days.filter((d) => d !== day) : [...days, day].sort())
+              }
+              style={({ pressed }) => [
+                s.weekday,
+                selected ? s.weekdaySelected : pressed && s.pressed,
+                disabled && s.disabled,
+              ]}
+            >
+              <Text style={[type.strong, selected && s.weekdaySelectedText]}>{WEEKDAYS[day]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -329,22 +255,19 @@ export function AlertNotice({
   return null;
 }
 
-/** 버스·지하철 목록이 공유하는 카드. 실제 저장과 삭제는 각 도메인 훅이 수행한다. */
-export function SavedAlertSecondaryText({ children }: { children: ReactNode }) {
-  return <Text numberOfLines={2} style={{ fontSize: 13, lineHeight: 18, color: colors.secondaryText }}>{children}</Text>;
-}
+const MODE_LABEL = { time: '예약', location: '위치', both: '예약 및 위치' } as const;
 
+/** 버스·지하철 목록이 공유하는 카드. 도착 시간을 가장 먼저 보여주며 실제 저장과 삭제는 각 도메인 훅이 수행한다. */
 export function SavedAlertCard({
   editing = false,
   onLongPress,
   title,
   subtitle,
   direction,
-  summary,
-  detail,
+  conditions,
+  notice,
   arrivals,
   todayControl,
-  mode,
   transport,
   enabled,
   busy,
@@ -352,135 +275,93 @@ export function SavedAlertCard({
   onEdit,
   onDelete,
 }: {
-  compact?: boolean;
   editing?: boolean;
   onLongPress?: () => void;
   transport: 'bus' | 'subway';
   title: string;
   subtitle: string;
   direction?: ReactNode;
-  summary: string;
-  detail: string;
+  conditions: ReturnType<typeof alertConditions>;
+  notice?: string;
   arrivals: ReactNode;
   todayControl: ReactNode;
-  mode: 'time' | 'location' | 'both';
   enabled: boolean;
   busy: boolean;
   onToggle: (enabled: boolean) => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const mode = conditions.length > 1 ? 'both' : (conditions[0]?.kind ?? 'time');
+  const edit = {
+    accessibilityRole: 'button' as const,
+    accessibilityLabel: `${title} ${MODE_LABEL[mode]} 알림 수정`,
+    onPress: onEdit,
+    onLongPress,
+    delayLongPress: 300,
+    disabled: editing || busy,
+  };
   return (
-    <View style={{ position: 'relative' }}>
-    <Sortable.Handle>
-    <Sortable.Touchable gestureMode="simultaneous" onLongPress={onLongPress}>
-    <View style={{ borderRadius: 24, backgroundColor: colors.surface }}>
-      <View style={[styles.card, styles.savedCard]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${title} ${mode === 'both' ? '예약 및 위치' : mode === 'time' ? '예약' : '위치'} 알림 수정`}
-            onLongPress={onLongPress}
-            delayLongPress={300}
-            onPress={onEdit}
-            disabled={editing || busy}
-            style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
-          >
-            <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: colors.accentSurface, alignItems: 'center', justifyContent: 'center' }}>
-              <TransportIcon transport={transport} size={24} tintColor={colors.accent} />
+    <View>
+      <Sortable.Handle>
+        <Sortable.Touchable gestureMode="simultaneous" onLongPress={onLongPress}>
+          <View style={s.savedCard}>
+            <View style={s.savedHeader}>
+              <Pressable {...edit} style={s.savedTarget}>
+                <IconBadge color={enabled ? tone.accentWell : tone.well}>
+                  <TransportIcon transport={transport} size={24} tintColor={enabled ? tone.accent : tone.muted} />
+                </IconBadge>
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={[type.title, !enabled && s.off]}>{title}</Text>
+                  <Text numberOfLines={2} style={type.body}>{subtitle}</Text>
+                  {direction}
+                </View>
+              </Pressable>
+              {editing ? (
+                <View style={{ width: 52 }} />
+              ) : (
+                <Switch
+                  label={`${title} ${subtitle} 전체 알림 활성화`}
+                  disabled={busy}
+                  value={enabled}
+                  onChange={onToggle}
+                  onLongPress={onLongPress}
+                />
+              )}
             </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.8}
-                  style={{ flexShrink: 1, fontSize: 17, fontWeight: '700', color: colors.text }}
-                >
-                  {title}
-                </Text>
-                {mode !== 'location' && <SymbolView name={{ ios: 'clock', android: 'schedule' }} size={15} tintColor={colors.accent} />}
-                {mode !== 'time' && <SymbolView name={{ ios: 'location', android: 'near_me' }} size={15} tintColor={colors.accent} />}
-              </View>
-              <View>
-                {direction}
-                <SavedAlertSecondaryText>{subtitle}</SavedAlertSecondaryText>
-              </View>
-            </View>
-          </Pressable>
-          {editing ? (
-            <View style={{ width: 60, height: 44 }} />
-          ) : (
-          <AlertToggle
-            label={`${title} ${subtitle} 전체 알림 활성화`}
-            disabled={busy}
-            value={enabled}
-            onChange={onToggle}
-            color={colors.brand}
-            onLongPress={onLongPress}
-          />
-          )}
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${title} ${mode === 'both' ? '예약 및 위치' : mode === 'time' ? '예약' : '위치'} 알림 수정`}
-          onPress={onEdit}
-          onLongPress={onLongPress}
-          delayLongPress={300}
-          disabled={editing || busy}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
-        >
-          <View style={{ flex: 1, gap: 5 }}>
-          <Text
-            style={{
-              fontSize: 15,
-              lineHeight: 21,
-              fontWeight: '500',
-              color: colors.text,
-              fontVariant: ['tabular-nums'],
-            }}
-          >
-            {summary}
-          </Text>
-          <Text style={{ fontSize: 12, lineHeight: 18, color: colors.secondaryText }}>
-            {detail}
-          </Text>
-          </View>
-          <View style={{ flexBasis: '42%', flexShrink: 0 }}>{arrivals}</View>
-        </Pressable>
-        <View style={{
-          position: 'relative', marginHorizontal: -16, marginBottom: -16,
-          paddingHorizontal: 16, paddingBottom: 16,
-        }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${title} 알림 수정`}
-            onPress={onEdit}
-            onLongPress={onLongPress}
-            delayLongPress={300}
-            disabled={editing || busy}
-            style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
-          />
-          <View pointerEvents="box-none" style={{
-            flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.separator, paddingTop: 8,
-          }}>
+            {enabled ? <Pressable {...edit} style={s.well}>{arrivals}</Pressable> : null}
+            <Pressable {...edit} style={{ gap: space.s }}>
+              {conditions.map((condition) => (
+                <View key={condition.kind} style={s.condition}>
+                  <View style={s.conditionIcon}>
+                    <SymbolView
+                      name={condition.kind === 'time' ? { ios: 'clock', android: 'schedule' } : { ios: 'location', android: 'near_me' }}
+                      size={16}
+                      tintColor={palette.grey500}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[type.strong, !enabled && s.off]}>{condition.title}</Text>
+                    <Text style={type.body}>{condition.detail}</Text>
+                  </View>
+                </View>
+              ))}
+              {notice ? <Text style={[type.body, { color: tone.danger }]}>{notice}</Text> : null}
+            </Pressable>
             {todayControl}
           </View>
+        </Sortable.Touchable>
+      </Sortable.Handle>
+      {editing && (
+        <View style={s.remove}>
+          <IconButton
+            name={{ ios: 'trash.fill', android: 'delete' }}
+            label={`${title} 알림 삭제`}
+            color={tone.danger}
+            disabled={busy}
+            onPress={onDelete}
+          />
         </View>
-      </View>
-    </View>
-    </Sortable.Touchable>
-    </Sortable.Handle>
-    {editing && (
-            <Pressable accessibilityRole="button" accessibilityLabel={`${title} 알림 삭제`}
-              disabled={busy} onPress={onDelete} onLongPress={onLongPress}
-              style={{ position: 'absolute', top: 16, right: 16, zIndex: 2, width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
-              <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center',
-                backgroundColor: colors.secondarySurface }}>
-                <SymbolView name={{ ios: 'xmark', android: 'close' }} size={15} tintColor={colors.danger} />
-              </View>
-            </Pressable>
-    )}
+      )}
     </View>
   );
 }
@@ -494,7 +375,7 @@ export function AlertSetupNote({
   proximity: boolean;
 }) {
   return (
-    <Text style={{ color: colors.secondaryText, fontSize: 13, lineHeight: 20 }}>
+    <Text style={[type.body, { paddingHorizontal: space.s }]}>
       {proximity
         ? scheduled
           ? '정한 시간이나 선택한 장소 근처에서 도착 정보를 알려드려요.'
@@ -503,3 +384,38 @@ export function AlertSetupNote({
     </Text>
   );
 }
+
+const s = StyleSheet.create({
+  choiceCard: { borderRadius: round.card, backgroundColor: tone.card },
+  options: { flexDirection: 'row', gap: space.s },
+  option: {
+    minHeight: 56,
+    paddingHorizontal: space.s,
+    borderRadius: round.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: tone.well,
+  },
+  selected: { backgroundColor: tone.accentWell },
+  selectedText: { color: tone.accentText },
+  pressed: { backgroundColor: tone.pressed },
+  disabled: { opacity: 0.4 },
+  weekday: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: round.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: tone.well,
+  },
+  weekdaySelected: { backgroundColor: tone.accent },
+  weekdaySelectedText: { color: tone.onAccent },
+  savedCard: { padding: space.m, gap: space.m, borderRadius: round.card, backgroundColor: tone.card },
+  savedHeader: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  savedTarget: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.m },
+  well: { padding: space.m, borderRadius: round.control, backgroundColor: tone.well },
+  condition: { flexDirection: 'row', gap: space.s },
+  conditionIcon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  off: { color: palette.grey500 },
+  remove: { position: 'absolute', top: space.m, right: space.m, zIndex: 2, borderRadius: round.control, backgroundColor: tone.dangerWell },
+});

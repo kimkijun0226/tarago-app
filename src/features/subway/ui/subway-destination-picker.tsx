@@ -1,7 +1,8 @@
 import { MotionCheck } from '@/shared/ui/motion';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { subwayDestinationKey, type subwayAlertOptions } from '../model/subway-direction';
-import { alertColors as c } from '@/features/bus-alert/ui/alert-design';
+import { appColors as c } from '@/shared/ui/theme';
+import { round, space, tone, type } from '@/shared/ui/design';
 
 type Value = {
   direction: string;
@@ -48,6 +49,8 @@ export function SubwayDestinationPicker({
       nextStationName: option.nextStationName,
       destinationNames: option.destinationNames,
     });
+  // 지도 시트에서는 기존 모양을 유지한다.
+  const s = directionOnly ? mapStyles : styles;
   return (
     <View style={s.container}>
       <Text style={s.heading}>방면</Text>
@@ -139,7 +142,7 @@ export function SubwayDestinationPicker({
     </View>
   );
 }
-const s = StyleSheet.create({
+const mapStyles = StyleSheet.create({
   container: { gap: 8 },
   heading: { fontSize: 17, fontWeight: '700', color: c.text, marginTop: 14 },
   directions: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
@@ -168,4 +171,18 @@ const s = StyleSheet.create({
   },
   selectedRow: { backgroundColor: c.accentSurface },
   label: { flex: 1, fontSize: 16, fontWeight: '600', color: c.text },
+});
+const styles = StyleSheet.create({
+  container: { gap: space.s },
+  heading: { ...type.title, paddingVertical: space.s },
+  directions: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s },
+  directionColumn: { flex: 1, gap: space.s },
+  direction: { minHeight: 88, padding: space.m, justifyContent: 'center', borderRadius: round.control, backgroundColor: tone.well },
+  directionTitle: type.strong,
+  subtitle: type.body,
+  active: { backgroundColor: tone.accentWell },
+  activeText: { color: tone.accentText },
+  row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.m, paddingHorizontal: space.m, borderRadius: round.control, backgroundColor: tone.well },
+  selectedRow: { backgroundColor: tone.accentWell },
+  label: { ...type.strong, flex: 1 },
 });

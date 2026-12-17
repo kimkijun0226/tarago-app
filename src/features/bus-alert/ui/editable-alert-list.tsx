@@ -58,7 +58,7 @@ export function EditableAlertList<T extends { id: string }>({ transport, items, 
   return (
     <View style={{ gap: 8, width: '100%' }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       {width > 0 && (
-        <Sortable.Grid columns={1} rowGap={12} data={ordered} keyExtractor={(item) => item.id}
+        <Sortable.Grid columns={1} rowGap={16} data={ordered} keyExtractor={(item) => item.id}
           scrollableRef={scrollableRef} customHandle sortEnabled={!disabled && ids !== null} dragActivationDelay={editing ? 0 : 350}
           dragActivationFailOffset={editing ? 24 : 5}
           dropAnimationDuration={0} autoScrollEnabled autoScrollActivationOffset={88} autoScrollMaxOverscroll={0}

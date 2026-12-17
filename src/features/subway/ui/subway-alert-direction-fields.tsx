@@ -1,11 +1,10 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Card } from '@/shared/ui/tds';
 import { SubwayDestinationPicker } from './subway-destination-picker';
 import { useSubwayStation, useSubwayTimetable } from '../model/use-subway-station';
 import { hasSubwayExpress, subwayAlertOptions } from '../model/subway-direction';
 import { useSubwayArrivals } from '../model/use-subway-arrivals';
 import type { SubwayAlertDraft } from '../model/use-subway-alert-screen';
-import { alertColors as c } from '@/features/bus-alert/ui/alert-design';
 
 /** 호선 내 방면 필터는 선택 사항이며 모든 방면을 기본으로 지원한다. */
 export function SubwayAlertDirectionFields({
@@ -32,7 +31,7 @@ export function SubwayAlertDirectionFields({
     draft,
   );
   return (
-    <View style={s.card}>
+    <Card>
       <SubwayDestinationPicker
         options={options}
         value={draft}
@@ -45,9 +44,6 @@ export function SubwayAlertDirectionFields({
           )
         }
       />
-    </View>
+    </Card>
   );
 }
-const s = StyleSheet.create({
-  card: { padding: 16, borderWidth: 1, borderColor: c.separator, borderRadius: 16 },
-});

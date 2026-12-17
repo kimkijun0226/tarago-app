@@ -25,7 +25,7 @@ export function ListSkeleton({
       pointerEvents="none"
       style={{
         paddingHorizontal: inset,
-        gap: variant === 'alert' || variant === 'history' ? 12 : 0,
+        gap: variant === 'alert' ? 16 : variant === 'history' ? 8 : 0,
       }}
     >
       {Array.from({ length: rows }, (_, index) => (
@@ -43,24 +43,15 @@ export function ListSkeleton({
           {variant === 'alert' ? (
             <>
               <View style={s.inline}>
-                <SkeletonBlock width={42} height={42} />
+                <SkeletonBlock width={48} height={48} />
                 <View style={s.copy}>
-                  <SkeletonBlock width="72%" height={16} />
-                  <SkeletonBlock width="54%" height={11} />
+                  <SkeletonBlock width="72%" height={20} />
+                  <SkeletonBlock width="54%" height={16} />
                 </View>
-                <SkeletonBlock width={40} height={22} />
+                <SkeletonBlock width={48} height={32} />
               </View>
-              <View style={s.inline}>
-                <View style={s.copy}>
-                  <SkeletonBlock width="78%" height={14} />
-                  <SkeletonBlock width="62%" height={11} />
-                </View>
-                <SkeletonBlock width="32%" height={20} />
-              </View>
-              <View style={s.inline}>
-                <SkeletonBlock width="28%" height={14} />
-                <SkeletonBlock width="28%" height={14} />
-              </View>
+              <SkeletonBlock width="100%" height={96} />
+              <SkeletonBlock width="64%" height={16} />
             </>
           ) : variant === 'arrival' ? (
             <>
@@ -141,20 +132,18 @@ const s = StyleSheet.create({
   },
   arrival: { minHeight: 69, paddingVertical: 9, gap: 4 },
   alert: {
-    minHeight: 180,
     padding: 16,
-    gap: 14,
+    gap: 16,
     borderBottomWidth: 0,
-    borderRadius: 16,
+    borderRadius: 24,
     backgroundColor: c.surface,
   },
   history: {
     minHeight: 120,
-    padding: 18,
-    gap: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: c.separator,
+    padding: 16,
+    gap: 16,
+    borderBottomWidth: 0,
+    borderRadius: 24,
     backgroundColor: c.surface,
   },
   route: { minHeight: 56, paddingVertical: 8 },

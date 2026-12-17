@@ -1,15 +1,17 @@
-import { ArrivalTimeSlot, useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
+import { ArrivalTimeIndicator, useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
+import { space, tone, type } from '@/shared/ui/design';
+import { palette } from '@/shared/ui/tds';
 import { useAppStore } from '@/shared/model/app-store';
 import { AlertTodayChoice } from './alert-today-choice';
 import { notificationPause } from '../model/notification-actions';
 /** @fileoverview 저장된 알림의 노선·방향에 해당하는 첫 두 차량을 기존 도착 Query로 표시한다. */
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { AppState, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { setNotificationPause } from '../api/alerts';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
-import { formatEta, groupBusArrivals } from '@/features/bus-stop/model/bus-arrival';
+import { formatEta, formatRemainingStops, groupBusArrivals } from '@/features/bus-stop/model/bus-arrival';
 import { useSubwayArrivals } from '@/features/subway/model/use-subway-arrivals';
 import { useSubwayStation, useSubwayTimetable } from '@/features/subway/model/use-subway-station';
 import { getScheduledArrivals, getScheduledDepartureAt, isUsableSubwayArrival, preferredSubwayArrivals } from '@/features/subway/model/subway-arrival-display';
@@ -21,7 +23,6 @@ import {
 } from '@/features/subway/model/subway-direction';
 import type { SubwayAlert } from '@/features/subway/model/subway-alert';
 import type { BusAlert } from '../model/bus-alert';
-import { alertColors as colors } from './alert-design';
 
 type Props = (
   { transport: 'bus'; alert: BusAlert } | { transport: 'subway'; alert: SubwayAlert }
@@ -66,6 +67,8 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
   );
   const query = props.transport === 'bus' ? bus : subway;
   let times: string[] = [];
+  /** 시간 왼쪽에 붙는 남은 정류장 또는 행선지다. */
+  let notes: (string | undefined)[] = [];
   if (props.transport === 'bus') {
     const { alert } = props;
     const seen = new Set<string>();
@@ -105,6 +108,10 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
           arrival,
         ),
       );
+    notes = [group?.first, group?.second].map((arrival) =>
+      arrival && arrival.etaSeconds !== null && arrival.remainingStops
+        ? formatRemainingStops(arrival.remainingStops)
+        : undefined);
     const hasUpcomingBus = selected.some(
       (arrival) =>
         arrival.etaSeconds !== null &&
@@ -136,15 +143,16 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
     const scheduled = getScheduledArrivals(normalized.scheduled, alert.lineId, alert.lineName ?? alert.lineId, now, alert.stationName)
       .filter(matches);
     const candidates = preferredSubwayArrivals(live, scheduled);
-    times = [...candidates]
+    const next = [...candidates]
       .sort((a, b) => (a.etaSeconds ?? 0) - (b.etaSeconds ?? 0))
       .filter((train, index, rows) => !train.trainId || rows.findIndex((row) => row.trainId === train.trainId) === index)
-      .slice(0, 2)
-      .map((train) => {
+      .slice(0, 2);
+    notes = next.map((train) => train.destination ? `${train.destination.replace(/행$/, '')}행` : undefined);
+    times = next.map((train) => {
         const elapsed = scheduled.includes(train) ? 0 : Math.max(0, now - fetched) / 1000;
         const prefix = train.etaSource === 'estimated' ? '예상 ' : '';
         const time = train.arrivalMessage === '곧 출발' ? '곧 출발' : train.etaSeconds === null ? '곧 도착' : formatEta(Math.max(0, train.etaSeconds - elapsed));
-        return `${prefix}${time}${train.destination ? ` · ${train.destination.replace(/행$/, '')}행` : ''}`;
+        return `${prefix}${time}`;
       });
     if (!times.length && timetable.data && !timetable.data.stale) {
       const lastTrains = normalized.scheduled
@@ -157,28 +165,33 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
       }
     }
   }
+  const vehicle = props.transport === 'bus' ? '버스' : '열차';
+  const ended = times[0] === '운행 종료';
+  const pending = !times[0] && (refreshing || query.isFetching);
+  if (ended) return <Text style={type.strong}>오늘 운행이 끝났어요</Text>;
   return (
-    <View style={{ gap: 6 }}>
-      {[0, 1].map((index) => (
-          <ArrivalTimeSlot key={index} indicator alignRight
-            pending={props.active && !times[index] && (refreshing || query.isFetching)}>
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.85}
-            style={{
-              textAlign: 'right',
-              color: times[index] && /분|초|곧 도착|곧 출발/.test(times[index]) && !/예상|배차|재조회/.test(times[index])
-                ? '#E5484D' : colors.secondaryText,
-              fontSize: 14,
-              fontWeight: '600',
-              fontVariant: ['tabular-nums'],
-            }}
-          >
-            {times[index] ?? (!props.active ? '꺼짐' : '—')}
-          </Text>
-          </ArrivalTimeSlot>
-      ))}
+    <View style={s.rows}>
+      {(times.length > 1 ? [0, 1] : [0]).map((index) => {
+        const time = times[index] && times[index] !== '—' ? times[index] : undefined;
+        const live = time && /분|초|곧/.test(time) && !/예상|배차|약/.test(time);
+        return (
+          <View key={index} style={s.row}>
+            <Text numberOfLines={2} style={[type.body, s.label]}>
+              {[`${index ? '다음' : '이번'} ${vehicle}`, notes[index]].filter(Boolean).join(' · ')}
+            </Text>
+            {pending ? (
+              <View style={s.pending}><ArrivalTimeIndicator alignRight /></View>
+            ) : (
+              <Text
+                numberOfLines={1}
+                style={[index ? type.strong : type.number, s.time, live && !index && { color: /곧/.test(time) ? tone.danger : tone.accent }]}
+              >
+                {time ?? '정보 없음'}
+              </Text>
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -217,13 +230,23 @@ export function AlertTodayControl(props: Props & { busy: boolean; editing?: bool
       };
     }, []),
   );
+  // 알림 자체가 꺼져 있으면 오늘만 제어할 대상이 없다.
+  if (!alert.enabled) return null;
   const paused = Boolean(notificationPause(alert.notificationControl, props.kind, now));
   return (
     <AlertTodayChoice
-      disabled={!alert.enabled || props.busy || props.editing || control.isPending}
-      value={alert.enabled && !paused}
+      disabled={props.busy || props.editing || control.isPending}
+      value={!paused}
       onChange={(active) => control.mutate(!active)}
       onLongPress={props.onLongPress}
     />
   );
 }
+
+const s = StyleSheet.create({
+  rows: { gap: space.s },
+  row: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: space.s },
+  label: { flex: 1 },
+  time: { flexShrink: 0, color: palette.grey800, fontVariant: ['tabular-nums'] },
+  pending: { height: 28, justifyContent: 'center' },
+});

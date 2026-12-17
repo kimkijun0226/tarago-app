@@ -1,4 +1,5 @@
-import { Switch } from '@/shared/ui/tds';
+import { round, space, tone, type } from '@/shared/ui/design';
+import { Card, palette, Switch } from '@/shared/ui/tds';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -23,7 +24,6 @@ import {
   supportsSystemNotificationVoice,
   type VoiceProfile,
 } from '../model/notification-voice';
-import { alertColors as colors } from './alert-design';
 
 const profiles = [
   { id: 'system-female', name: '기본 여성', description: '기기 기본 여성 음성 · 무료' },
@@ -178,9 +178,12 @@ export function AlertVoiceField({
     }
   }
   return (
-    <View style={styles.card}>
+    <Card>
       <View style={styles.heading}>
-        <Text style={styles.title}>음성 알림</Text>
+        <View style={styles.headingText}>
+          <Text style={type.title}>음성 알림</Text>
+          <Text style={type.body}>도착 정보를 목소리로 읽어드려요.</Text>
+        </View>
         <Switch
           label="도착정보 음성 알림"
           value={enabled && supportsNotificationVoice}
@@ -188,16 +191,12 @@ export function AlertVoiceField({
           onChange={onChange}
         />
       </View>
-
-      <Text style={[styles.description, { lineHeight: 19, paddingBottom: 8 }]}>
-        도착 정보를 선택한 목소리로 읽어드려요.
-      </Text>
       {enabled && (
-        <View>
-          {profiles.map((item, index) => (
+        <View style={styles.voices}>
+          {profiles.map((item) => (
             <View
               key={item.id}
-              style={[styles.row, index < profiles.length - 1 && styles.separator]}
+              style={[styles.row, profile === item.id && styles.selectedRow]}
             >
               <Pressable
                 accessibilityRole="radio"
@@ -217,22 +216,14 @@ export function AlertVoiceField({
                 onPress={() => onProfileChange(item.id)}
                 style={styles.choice}
               >
-                <View style={[styles.radio, profile === item.id && styles.selectedRadio]}>
-                  <View
-                    style={[
-                      styles.radioDot,
-                      { backgroundColor: profile === item.id ? colors.accent : 'transparent' },
-                    ]}
-                  />
-                </View>
                 <View style={styles.voiceText}>
                   <Text
                     numberOfLines={1}
-                    style={[styles.name, profile === item.id && styles.selectedName]}
+                    style={[type.strong, profile === item.id && styles.selectedName]}
                   >
                     {item.name}
                   </Text>
-                  <Text numberOfLines={1} style={styles.optionDescription}>
+                  <Text style={type.body}>
                     {description(item.id, item.description)}
                   </Text>
                 </View>
@@ -268,7 +259,7 @@ export function AlertVoiceField({
               >
                 <View style={styles.previewIcon}>
                   {preparing === item.id ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
+                    <ActivityIndicator size="small" color={tone.accent} />
                   ) : (
                     <SymbolView
                       name={
@@ -276,8 +267,8 @@ export function AlertVoiceField({
                           ? { ios: 'stop.fill', android: 'stop' }
                           : { ios: 'play.fill', android: 'play_arrow' }
                       }
-                      size={15}
-                      tintColor={colors.accent}
+                      size={20}
+                      tintColor={tone.accent}
                     />
                   )}
                 </View>
@@ -287,60 +278,26 @@ export function AlertVoiceField({
         </View>
       )}
       {!supportsNotificationVoice ? (
-        <Text style={styles.description}>음성 알림은 새 앱 빌드에서 사용할 수 있어요.</Text>
+        <Text style={type.body}>음성 알림은 새 앱 빌드에서 사용할 수 있어요.</Text>
       ) : !profile.startsWith('system-') &&
         (catalog.isError || catalog.data?.available === false) ? (
-        <Text style={styles.description}>
+        <Text style={type.body}>
           현재 음성을 준비할 수 없어 기본 알림음으로 알려드려요.
         </Text>
       ) : null}
-      {error && <Text style={styles.description}>{error}</Text>}
-    </View>
+      {error && <Text style={type.body}>{error}</Text>}
+    </Card>
   );
 }
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: 24, padding: 22, gap: 0 },
-  heading: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingBottom: 10,
-  },
-  title: { fontSize: 20, lineHeight: 29, fontWeight: '700', color: colors.text },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  separator: {},
-  selectedName: { color: colors.accent },
-  choice: {
-    flex: 1,
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    paddingLeft: 0,
-    paddingRight: 6,
-    gap: 10,
-  },
-  voiceText: { flex: 1, gap: 3 },
-  radio: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  selectedRadio: { borderColor: colors.accent },
-  radioDot: { width: 6, height: 6, borderRadius: 3 },
-  name: { fontSize: 17, lineHeight: 25, fontWeight: '600', color: colors.text },
-  optionDescription: { fontSize: 13, lineHeight: 19, color: colors.secondaryText },
-  description: { fontSize: 12, color: colors.secondaryText },
-  preview: {
-    width: 52,
-    minHeight: 52,
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewIcon: { width: 20, height: 20, alignItems: 'center', justifyContent: 'center' },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  headingText: { flex: 1, gap: space.s },
+  voices: { gap: space.s },
+  row: { flexDirection: 'row', alignItems: 'center', borderRadius: round.control, backgroundColor: palette.grey100 },
+  selectedRow: { backgroundColor: tone.accentWell },
+  selectedName: { color: tone.accentText },
+  choice: { flex: 1, padding: space.m },
+  voiceText: { flex: 1 },
+  preview: { width: 56, minHeight: 56, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+  previewIcon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
 });

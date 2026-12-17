@@ -33,7 +33,8 @@ import { SafeAreaView } from 'react-native-screens/experimental';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppHeader } from '@/shared/ui/app-header';
-import { appColors as c } from '@/shared/ui/theme';
+import { round, space, tone, type } from '@/shared/ui/design';
+import { Button, palette, Result, SegmentedControl } from '@/shared/ui/tds';
 import { useWidgetSelection, type FavoriteGroup } from '../model/widget-selection';
 import { openWidgetTarget } from '../model/open-widget-target';
 import type { WidgetTarget } from '../model/widget-configuration';
@@ -135,21 +136,21 @@ export function WidgetsScreen() {
         <AppHeader
           title="즐겨찾기"
           large
-          right={editingItems ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="즐겨찾기 수정 완료"
-              onPress={() => setEditingItems(false)}
-              style={s.editDone}
-            >
-              <Text style={s.action}>완료</Text>
-            </Pressable>
+          right={groups.some((group) => group.items.length > 0) ? (
+            <Button
+              variant={editingItems ? 'weak' : 'neutral'}
+              title={editingItems ? '완료' : '편집'}
+              accessibilityLabel={editingItems ? '즐겨찾기 수정 완료' : '즐겨찾기 순서 변경 및 삭제'}
+              disabled={disabled}
+              onPress={() => setEditingItems((value) => !value)}
+              style={s.headerAction}
+            />
           ) : undefined}
         />
       </View>
       {/* 기본 컨트롤은 제스처만 감지하고, 이 영역이 로딩 표시와 목록 위치를 유지한다. */}
       <Animated.View style={[s.refreshSpace, refreshSpace]}>
-        {refreshing && <ActivityIndicator color={c.accent} accessibilityLabel="새로고침 중" />}
+        {refreshing && <ActivityIndicator color={tone.accent} accessibilityLabel="새로고침 중" />}
       </Animated.View>
       <ArrivalTimeRefresh refreshing={refreshing}>
       <Animated.ScrollView
@@ -179,22 +180,21 @@ export function WidgetsScreen() {
         )}
         {!hydrated && !storageError && <ListSkeleton rows={4} />}
         {!hydrated && storageError && (
-          <Pressable
-            disabled={busy}
-            onPress={() => {
-              void initialize();
-            }}
-            style={s.retry}
-          >
-            <Text style={s.action}>다시 시도</Text>
-          </Pressable>
+          <Button variant="surface" title="다시 시도" disabled={busy} onPress={() => void initialize()} />
+        )}
+        {hydrated && !groups.length && (
+          <Result
+            image={<SymbolView name={{ ios: 'star', android: 'star' }} size={48} tintColor={tone.muted} />}
+            title="자주 타는 노선을 모아보세요"
+            description={'그룹을 만들고 버스와 지하철을 담으면\n도착 시간을 한눈에 볼 수 있어요'}
+            action="그룹 만들기"
+            onPress={() => setEditing({ title: '' })}
+          />
         )}
         {groups.map((group) => (
           <Animated.View key={group.id} layout={LinearTransition.duration(280)} style={s.group}>
             <View style={s.groupHeader}>
-              <View style={s.groupTitleButton}>
-                <Text style={s.groupTitle}>{group.title}</Text>
-              </View>
+              <Text accessibilityRole="header" numberOfLines={1} style={[type.title, s.groupTitle]}>{group.title}</Text>
               <Pressable
                 disabled={disabled}
                 hitSlop={8}
@@ -206,7 +206,7 @@ export function WidgetsScreen() {
                   event.currentTarget.measureInWindow((x, y, width, height) =>
                     setMenu({
                       group,
-                      x: Math.max(16, Math.min(screenWidth - 224, x + width - 208)),
+                      x: Math.max(16, Math.min(screenWidth - 256, x + width - 240)),
                       y: Math.max(16, Math.min(screenHeight - 300, y + height + 8)),
                     }),
                   );
@@ -218,13 +218,13 @@ export function WidgetsScreen() {
                 <SymbolView
                   name={{ ios: 'ellipsis', android: 'more_horiz' }}
                   size={22}
-                  tintColor={c.secondaryText}
+                  tintColor={palette.grey600}
                 />
               </Pressable>
             </View>
             <FavoritesGrid
               items={group.items}
-              columns={group.columns ?? 4}
+              layout={group.columns === 2 ? 'cards' : 'list'}
               editing={editingItems}
               onEdit={() => setEditingItems(true)}
               onCancelEdit={() => setEditingItems(false)}
@@ -254,18 +254,14 @@ export function WidgetsScreen() {
             />
           </Animated.View>
         ))}
-        {hydrated && (
-          <Pressable
+        {hydrated && groups.length > 0 && !editingItems && (
+          <Button
+            variant="surface"
+            icon={{ ios: 'plus', android: 'add' }}
+            title="그룹 추가"
             disabled={disabled}
-            onPress={() => {
-              if (editingItems) setEditingItems(false);
-              else setEditing({ title: '' });
-            }}
-            style={s.addGroup}
-            accessibilityRole="button"
-          >
-            <Text style={s.action}>+ 그룹 추가</Text>
-          </Pressable>
+            onPress={() => setEditing({ title: '' })}
+          />
         )}
       </Animated.ScrollView>
       </ArrivalTimeRefresh>
@@ -283,46 +279,28 @@ export function WidgetsScreen() {
           />
           {menu && (
             <View style={[s.dropdown, { left: menu.x, top: menu.y }]}>
-              <View style={s.columnsRow}>
-                {([2, 3, 4] as const).map((columns) => (
-                  <Pressable
-                    key={columns}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: (menu.group.columns ?? 4) === columns }}
-                    style={[
-                      s.columnsButton,
-                      (menu.group.columns ?? 4) === columns && s.columnsSelected,
-                    ]}
-                    onPress={() => {
-                      void useWidgetSelection.getState().setColumns(menu.group.id, columns);
-                      setMenu(null);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        s.columnText,
-                        (menu.group.columns ?? 4) === columns && s.columnSelectedText,
-                      ]}
-                    >
-                      {columns}칸
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              <SegmentedControl
+                value={menu.group.columns === 2 ? 2 : 4}
+                onChange={(columns) => {
+                  void useWidgetSelection.getState().setColumns(menu.group.id, columns);
+                  setMenu(null);
+                }}
+                options={[{ value: 4, label: '목록' }, { value: 2, label: '카드' }] as const}
+              />
               <Pressable
                 accessibilityRole="button"
-                style={s.menuItem}
+                style={({ pressed }) => [s.menuItem, pressed && { backgroundColor: tone.pressed }]}
                 onPress={() => {
                   setEditing({ id: menu.group.id, title: menu.group.title });
                   setMenu(null);
                 }}
               >
-                <SymbolView name={{ ios: 'pencil', android: 'edit' }} size={18} tintColor={c.accent} />
-                <Text style={s.menuText}>그룹 이름 변경</Text>
+                <SymbolView name={{ ios: 'pencil', android: 'edit' }} size={20} tintColor={palette.grey700} />
+                <Text style={type.strong}>그룹 이름 변경</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" style={[s.menuItem, s.deleteMenuItem]} onPress={() => deleteGroup(menu.group)}>
-                <SymbolView name={{ ios: 'trash', android: 'delete' }} size={18} tintColor={c.danger} />
-                <Text style={[s.menuText, { color: c.danger }]}>그룹 삭제</Text>
+              <Pressable accessibilityRole="button" style={({ pressed }) => [s.menuItem, pressed && { backgroundColor: tone.pressed }]} onPress={() => deleteGroup(menu.group)}>
+                <SymbolView name={{ ios: 'trash', android: 'delete' }} size={20} tintColor={tone.danger} />
+                <Text style={[type.strong, { color: tone.danger }]}>그룹 삭제</Text>
               </Pressable>
             </View>
           )}
@@ -340,14 +318,14 @@ export function WidgetsScreen() {
           style={s.scrim}
         >
           <View style={s.dialog}>
-            <Text style={s.dialogTitle}>
-              {editing?.id ? '그룹 이름 변경' : '즐겨찾기 그룹 추가'}
+            <Text accessibilityRole="header" style={type.title}>
+              {editing?.id ? '그룹 이름 변경' : '그룹 추가'}
             </Text>
             <TextInput
               autoFocus
               maxLength={40}
               placeholder="예: 집 근처"
-              placeholderTextColor={c.tertiaryText}
+              placeholderTextColor={palette.grey500}
               accessibilityLabel="즐겨찾기 그룹 이름"
               value={editing?.title ?? ''}
               onChangeText={(title) => setEditing((value) => (value ? { ...value, title } : value))}
@@ -364,22 +342,8 @@ export function WidgetsScreen() {
               </Text>
             )}
             <View style={s.dialogActions}>
-              <Pressable disabled={busy} onPress={() => setEditing(null)} style={s.dialogButton}>
-                <Text style={s.cancel}>취소</Text>
-              </Pressable>
-              <Pressable
-                disabled={busy || !editing?.title.trim()}
-                onPress={() => {
-                  void saveTitle();
-                }}
-                style={[
-                  s.dialogButton,
-                  s.save,
-                  { opacity: busy || !editing?.title.trim() ? 0.4 : 1 },
-                ]}
-              >
-                <Text style={s.saveText}>{busy ? '저장 중' : '저장'}</Text>
-              </Pressable>
+              <Button variant="neutral" title="취소" disabled={busy} onPress={() => setEditing(null)} style={{ flex: 1 }} />
+              <Button title="저장" busy={busy} disabled={!editing?.title.trim()} onPress={() => void saveTitle()} style={{ flex: 1 }} />
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -390,106 +354,28 @@ export function WidgetsScreen() {
 }
 const s = StyleSheet.create({
   refreshSpace: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  page: { flex: 1, backgroundColor: tone.page },
+  header: { paddingHorizontal: space.m },
+  headerAction: { minHeight: 48, backgroundColor: 'transparent' },
+  scroll: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },
+  // 카드 24 - 안쪽 여백 8 = 행 16. 안팎의 모서리 중심이 일치한다.
+  group: { padding: space.s, borderRadius: round.card, backgroundColor: tone.card },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingLeft: space.s },
+  groupTitle: { flex: 1 },
+  menu: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  error: { ...type.body, color: tone.danger },
   dropdown: {
     position: 'absolute',
-    width: 208,
-    padding: 8,
-    gap: 8,
-    borderRadius: 16,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.separator,
-    boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
+    width: 240,
+    padding: space.s,
+    borderRadius: round.card,
+    backgroundColor: tone.card,
+    boxShadow: '0 8px 24px rgba(25, 31, 40, 0.16)',
   },
-  columnsRow: { flexDirection: 'row', gap: 8 },
-  columnsButton: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: c.separator,
-    borderRadius: 14,
-    backgroundColor: c.background,
-  },
-  columnsSelected: { backgroundColor: c.accentSurface, borderColor: c.accent },
-  columnText: { color: c.text, fontSize: 14 },
-  columnSelectedText: { color: c.accent },
-  menuItem: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: 14, backgroundColor: c.accentSurface },
-  deleteMenuItem: { backgroundColor: c.background },
-  menuText: { fontSize: 14, color: c.text },
-  page: { flex: 1, backgroundColor: c.background },
-  editDone: {
-    minWidth: 44,
-    height: 44,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 4,
-  },
-  scroll: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 16 },
-  group: {
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
-    borderRadius: 24,
-    backgroundColor: c.surface,
-  },
-  groupHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingBottom: 8,
-  },
-  groupTitleButton: { flex: 1, minHeight: 36, justifyContent: 'center' },
-  groupTitle: {
-    fontSize: 17,
-    lineHeight: 22,
-    includeFontPadding: false,
-    fontWeight: '700',
-    color: c.text,
-  },
-  menu: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
-  error: { color: c.danger, fontSize: 13, lineHeight: 18, paddingVertical: 8 },
-  retry: { minHeight: 44, justifyContent: 'center' },
-  action: { color: c.accent, fontSize: 15, fontWeight: '600' },
-  addGroup: {
-    minHeight: 56,
-    borderRadius: 16,
-    backgroundColor: c.accentSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scrim: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-  },
-  dialog: { padding: 20, gap: 16, borderRadius: 16, backgroundColor: c.surface },
-  dialogTitle: { fontSize: 18, fontWeight: '600', color: c.text },
-  input: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    fontSize: 17,
-    color: c.text,
-  },
-  dialogActions: { flexDirection: 'row', gap: 12 },
-  dialogButton: {
-    flex: 1,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-  },
-  cancel: { color: c.secondaryText, fontSize: 16 },
-  save: { backgroundColor: c.accent },
-  saveText: { color: c.onAccent, fontSize: 16, fontWeight: '600' },
+  menuItem: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.m, borderRadius: round.control },
+  scrim: { flex: 1, justifyContent: 'center', paddingHorizontal: space.l },
+  dialog: { padding: space.l, gap: space.m, borderRadius: round.card, backgroundColor: tone.card },
+  input: { minHeight: 56, paddingHorizontal: space.m, borderRadius: round.control, backgroundColor: tone.well, fontSize: 16, color: palette.grey900 },
+  dialogActions: { flexDirection: 'row', gap: space.s },
 });

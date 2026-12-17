@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { alertColors as c } from './alert-design';
+import { round, space, tone, type } from '@/shared/ui/design';
 
 /** 선택한 예약 조건을 질문 카드 아래에서 하나의 문장으로 안내한다. */
 export function AlertScheduleSummary({
@@ -26,14 +26,13 @@ export function AlertScheduleSummary({
       <Text style={s.text}>
         {time(startTime)}부터 {time(endTime)}까지, {transport === 'bus' ? '버스' : '열차'} 도착{' '}
         {minutes}분 전{interval ? `부터 ${interval}분마다` : '에 한 번'}
-        {urgent ? `, 마지막 ${Math.min(5, minutes)}분은 1분마다, 곧 도착할 때도` : ''} 알림으로
-        알려드릴게요!
+        {urgent ? `, 마지막 ${Math.min(5, minutes)}분은 1분마다, 곧 도착할 때도` : ''} 알려드릴게요.
       </Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  container: { backgroundColor: c.accentSurface, padding: 20, borderRadius: 20 },
-  text: { color: c.accent, fontSize: 15, lineHeight: 24, fontWeight: '600' },
+  container: { backgroundColor: tone.accentWell, padding: space.l, borderRadius: round.card },
+  text: { ...type.strong, color: tone.accentText },
 });

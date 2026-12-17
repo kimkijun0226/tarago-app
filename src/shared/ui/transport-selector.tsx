@@ -16,7 +16,7 @@ export function TransportSelector({ value, onChange, disabled = false }: {
       options={(['bus', 'subway'] as const).map((transport) => ({
         value: transport,
         label: transport === 'bus' ? '버스' : '지하철',
-        icon: (color: string) => <TransportIcon transport={transport} size={18} tintColor={color} />,
+        icon: (color: string) => <TransportIcon transport={transport} size={20} tintColor={color} />,
       }))}
     />
   );

@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { AlertSetupNote } from '@/features/bus-alert/ui/alert-components';
 import { RevealSection } from '@/shared/ui/reveal-section';
 import { AlertVoiceField } from '@/features/bus-alert/ui/alert-voice-field';
@@ -16,14 +16,14 @@ export function SubwayAlertEditor({
   threshold,
   setThreshold,
   disabled,
-  footer,
+  onScheduleReady,
 }: {
   draft: SubwayAlertDraft;
   setDraft: Dispatch<SetStateAction<SubwayAlertDraft | null>>;
   threshold: string;
   setThreshold: (value: string) => void;
   disabled: boolean;
-  footer?: ReactNode;
+  onScheduleReady?: () => void;
 }) {
   const presentation = useSubwayAlertPresentation(draft);
   const [scheduleComplete, setScheduleComplete] = useState(Boolean(draft.id));
@@ -46,7 +46,10 @@ export function SubwayAlertEditor({
         <AlertScheduleFields
           transport="subway"
           value={draft}
-          onComplete={() => setScheduleComplete(true)}
+          onComplete={() => {
+            setScheduleComplete(true);
+            onScheduleReady?.();
+          }}
           order={2}
           disabled={disabled}
           threshold={threshold}
@@ -93,7 +96,6 @@ export function SubwayAlertEditor({
             />
           </RevealSection>
           <AlertSetupNote scheduled={showSchedule} proximity={showLocation} />
-          {footer}
         </>
       )}
     </>

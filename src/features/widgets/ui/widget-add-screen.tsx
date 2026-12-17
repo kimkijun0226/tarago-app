@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { IconBadge, ListRow } from '@/shared/ui/tds';
 import { SetupHeader } from '@/shared/ui/setup-header';
 import { TransportIcon } from '@/shared/ui/transport-icon';
-import { appColors as c } from '@/shared/ui/theme';
+import { round, space, tone } from '@/shared/ui/design';
 import { useWidgetSelection } from '../model/widget-selection';
 
 /** 알림과 같은 지도 선택을 사용하지만 예약 없이 즐겨찾기 조회 대상만 저장한다. */
@@ -42,10 +42,11 @@ export function WidgetAddScreen() {
       <View style={s.choices}>
         {(['bus', 'subway'] as const).map((transport) => (
           <ListRow
+            large
             key={transport}
             left={
               <IconBadge>
-                <TransportIcon transport={transport} size={26} tintColor={c.accent} />
+                <TransportIcon transport={transport} size={24} tintColor={tone.accent} />
               </IconBadge>
             }
             title={transport === 'bus' ? '버스' : '지하철'}
@@ -61,8 +62,8 @@ export function WidgetAddScreen() {
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: c.background, paddingHorizontal: 16, paddingTop: 4 },
-  intro: { paddingBottom: 20 },
-  choices: { gap: 12 },
-  choice: { paddingVertical: 22, borderRadius: 24, backgroundColor: c.surface },
+  page: { flex: 1, paddingHorizontal: space.m, backgroundColor: tone.page },
+  intro: { paddingBottom: space.m },
+  choices: { gap: space.m },
+  choice: { padding: space.l, borderRadius: round.card, backgroundColor: tone.card },
 });

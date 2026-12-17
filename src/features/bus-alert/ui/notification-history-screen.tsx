@@ -1,24 +1,40 @@
-import { ListSkeleton } from '@/shared/ui/loading-skeleton';
-import { AppHeader } from '@/shared/ui/app-header';
-import { TransportIcon } from '@/shared/ui/transport-icon';
-/** @fileoverview 서버가 발송한 알림을 최신순으로 모아 보여준다. */
-import { useCallback } from 'react';
+/** @fileoverview 서버가 발송한 알림을 날짜별로 모아 최신순으로 보여준다. */
+import { useCallback, useMemo } from 'react';
 import { useFocusEffect, router } from 'expo-router';
-import { ActivityIndicator, AppState, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SymbolView } from 'expo-symbols';
-import { AlertIconButton } from './alert-components';
-import { alertColors as colors } from './alert-design';
+import { AppHeader } from '@/shared/ui/app-header';
+import { round, space, tone, type } from '@/shared/ui/design';
+import { ListSkeleton } from '@/shared/ui/loading-skeleton';
+import { Button, IconBadge, Result } from '@/shared/ui/tds';
+import { TransportIcon } from '@/shared/ui/transport-icon';
+import type { NotificationHistoryItem } from '../api/alerts';
 import { useMarkHistoryRead } from '../model/notification-read-state';
 import { openAlertTarget } from '../model/open-alert-target';
 import { useNotificationHistory } from '../model/use-notification-history';
-const time = new Intl.DateTimeFormat('ko-KR', {
-  timeZone: 'Asia/Seoul',
-  month: 'numeric',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
+
+const clock = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
+const day = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short',
+});
+
+function groupByDay(items: NotificationHistoryItem[]) {
+  const now = Date.now();
+  const today = day.format(now), yesterday = day.format(now - 86_400_000);
+  const sections: { title: string; data: NotificationHistoryItem[] }[] = [];
+  for (const item of items) {
+    const date = day.format(new Date(item.sentAt));
+    const title = date === today ? '오늘' : date === yesterday ? '어제' : date;
+    const last = sections.at(-1);
+    if (last?.title === title) last.data.push(item);
+    else sections.push({ title, data: [item] });
+  }
+  return sections;
+}
+
 export function NotificationHistoryScreen() {
   const history = useNotificationHistory();
   const { refetch } = history;
@@ -39,29 +55,24 @@ export function NotificationHistoryScreen() {
       void refetch();
     }, [refetch]),
   );
-  const items = history.data?.pages.flatMap((page) => page.items) ?? [];
+  const sections = useMemo(
+    () => groupByDay(history.data?.pages.flatMap((page) => page.items) ?? []),
+    [history.data],
+  );
   return (
-    <SafeAreaView
-      edges={['top', 'left', 'right', 'bottom']}
-      style={{ flex: 1, backgroundColor: colors.background }}
-    >
-      <View
-        style={{
-          paddingHorizontal: 16,
-          paddingTop: 4,
-          paddingBottom: 12,
-        }}
-      >
+    <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={s.page}>
+      <View style={s.header}>
         <AppHeader
-          title="알림 내역"
+          title="받은 알림"
           backLabel="알림 내역 닫기"
           onBack={() => (router.canGoBack() ? router.back() : router.replace('/alerts'))}
         />
       </View>
-      <FlatList
-        data={items}
+      <SectionList
+        sections={sections}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, gap: 12, flexGrow: 1 }}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={s.content}
         onEndReachedThreshold={0.4}
         onEndReached={() => {
           if (history.hasNextPage && !history.isFetching) void history.fetchNextPage();
@@ -69,39 +80,32 @@ export function NotificationHistoryScreen() {
         ListEmptyComponent={
           history.isPending ? (
             <ListSkeleton variant="history" />
+          ) : history.isError ? (
+            <Result
+              image={null}
+              title="알림을 불러오지 못했어요"
+              description="연결을 확인하고 다시 시도해주세요."
+              action="다시 시도"
+              onPress={() => void refetch()}
+            />
           ) : (
-            <View style={{ minHeight: 220, alignItems: 'center', justifyContent: 'center' }}>
-              {history.isError ? (
-                <AlertIconButton
-                  plain
-                  name={{ ios: 'wifi.exclamationmark', android: 'wifi_off' }}
-                  label="연결 오류, 다시 시도"
-                  onPress={() => void refetch()}
-                />
-              ) : (
-                <SymbolView
-                  name={{ ios: 'bell.slash', android: 'notifications_none' }}
-                  size={32}
-                  tintColor={colors.tertiaryText}
-                  accessibilityLabel="알림 내역 없음"
-                />
-              )}
-            </View>
+            <Result
+              image={<SymbolView name={{ ios: 'bell', android: 'notifications_none' }} size={48} tintColor={tone.muted} />}
+              title="아직 받은 알림이 없어요"
+              description="도착 알림을 받으면 여기에 모아둘게요."
+            />
           )
         }
-
         ListFooterComponent={
           history.isFetchingNextPage ? (
-            <ActivityIndicator color={colors.accent} style={{ padding: 16 }} />
+            <ActivityIndicator color={tone.accent} style={{ padding: space.m }} />
           ) : history.isFetchNextPageError ? (
-            <AlertIconButton
-              plain
-              name={{ ios: 'wifi.exclamationmark', android: 'wifi_off' }}
-              label="이전 내역 다시 불러오기"
-              onPress={() => void history.fetchNextPage()}
-            />
+            <Button variant="weak" title="이전 알림 다시 불러오기" onPress={() => void history.fetchNextPage()} />
           ) : null
         }
+        renderSectionHeader={({ section }) => (
+          <Text accessibilityRole="header" style={[type.title, s.day]}>{section.title}</Text>
+        )}
         renderItem={({ item }) => (
           <Pressable
             accessibilityRole="button"
@@ -109,51 +113,32 @@ export function NotificationHistoryScreen() {
             disabled={!item.alertId}
             onPress={() => {
               if (item.alertId)
-                void openAlertTarget(
-                  item.transport,
-                  item.alertId,
-                  `history:${item.id}:${Date.now()}`,
-                );
+                void openAlertTarget(item.transport, item.alertId, `history:${item.id}:${Date.now()}`);
             }}
-            style={{
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderBottomWidth: 1,
-              borderColor: colors.separator,
-              borderRadius: 12,
-              padding: 18,
-              gap: 12,
-            }}
+            style={({ pressed }) => [s.item, pressed && { backgroundColor: tone.pressed }]}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 12,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: colors.accentSurface,
-                }}
-              >
-                <TransportIcon transport={item.transport} size={21} tintColor={colors.accent} />
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={{ color: colors.text, fontSize: 16, fontWeight: '600' }}>
-                  {item.title}
-                </Text>
-                <Text style={{ color: colors.secondaryText, fontSize: 12 }}>
-                  {time.format(new Date(item.sentAt))} ·{' '}
-                  {item.kind === 'location' ? '위치 알림' : '예약 알림'}
+            <IconBadge>
+              <TransportIcon transport={item.transport} size={24} tintColor={tone.accent} />
+            </IconBadge>
+            <View style={{ flex: 1, gap: space.s }}>
+              <View>
+                <Text style={type.strong}>{item.title}</Text>
+                <Text style={type.body}>
+                  {clock.format(new Date(item.sentAt))} · {item.kind === 'location' ? '위치 알림' : '예약 알림'}
                 </Text>
               </View>
+              <Text style={type.strong}>{item.body}</Text>
             </View>
-            <Text style={{ color: colors.bodyText, fontSize: 14, lineHeight: 22 }}>
-              {item.body}
-            </Text>
           </Pressable>
         )}
       />
     </SafeAreaView>
   );
 }
+const s = StyleSheet.create({
+  page: { flex: 1, backgroundColor: tone.page },
+  header: { paddingHorizontal: space.m },
+  content: { flexGrow: 1, paddingHorizontal: space.m, paddingBottom: space.l, gap: space.s },
+  day: { paddingTop: space.m },
+  item: { flexDirection: 'row', gap: space.m, padding: space.m, borderRadius: round.card, backgroundColor: tone.card },
+});

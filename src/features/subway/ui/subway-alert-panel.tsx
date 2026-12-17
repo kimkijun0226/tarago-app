@@ -3,11 +3,10 @@ import { ListSkeleton } from '@/shared/ui/loading-skeleton';
 import { AlertArrivalTimes, AlertTodayControl } from '@/features/bus-alert/ui/alert-arrival-times';
 import {
   AlertNotice,
-  AlertPrimaryButton,
   SavedAlertCard,
   EmptyAlertCard,
 } from '@/features/bus-alert/ui/alert-components';
-import { WEEKDAYS } from '@/features/bus-alert/model/alert-form';
+import { alertConditions } from '@/features/bus-alert/model/alert-conditions';
 import type { ComponentProps } from 'react';
 import { useSubwayAlertPresentation } from '../model/use-subway-alert-presentation';
 import { subwayAlertSubtitle } from '../model/subway-direction';
@@ -22,7 +21,9 @@ export function SubwayAlertsPanel({
   scrollableRef,
   onDragActive,
   dismissVersion,
+  onScheduleReady,
 }: {
+  onScheduleReady?: () => void;
   state: ReturnType<typeof useSubwayAlertScreen>;
   all?: boolean;
   scrollableRef?: import('react-native-reanimated').AnimatedRef<import('react-native').ScrollView>;
@@ -59,13 +60,7 @@ export function SubwayAlertsPanel({
             threshold={state.threshold}
             setThreshold={state.setThreshold}
             disabled={busy}
-            footer={
-              <AlertPrimaryButton
-                title={draft.id ? '변경 사항 저장' : '알림 저장'}
-                busy={busy}
-                onPress={state.submit}
-              />
-            }
+            onScheduleReady={onScheduleReady}
           />
         </>
       ) : !all ? (
@@ -85,16 +80,11 @@ export function SubwayAlertsPanel({
                 <SubwaySavedCard
                   editing={editing}
                   onLongPress={beginEditing}
-                  compact={all}
                   alert={alert}
                   kind={kind}
-                  title={alert.stationName}
-                  summary={
-                    kind === 'time'
-                      ? `도착 ${alert.thresholdMinutes === 60 ? '1시간' : `${alert.thresholdMinutes}분`} 전${alert.advanceRepeatMinutes ? `부터 · ${alert.advanceRepeatMinutes}분마다` : ''}`
-                      : `${alert.radius ?? 200}m · ${alert.repeatMinutes === 0 ? '한 번만' : `${alert.repeatMinutes ?? 5}분마다`}`
-                  }
-                  detail={`${alert.days.map((day) => WEEKDAYS[day]).join(' · ')}${kind === 'time' ? ` · ${alert.startTime}–${alert.endTime}${state.pushStatus?.ready === false ? ' · 알림 연결 필요' : ''}` : ''}`}
+                  title={`${alert.stationName.replace(/역$/, '')}역`}
+                  conditions={alertConditions(alert)}
+                  notice={alert.enabled && state.pushStatus?.ready === false ? '알림 연결이 필요해요' : undefined}
                   enabled={alert.enabled}
                   busy={busy}
                   onToggle={(enabled) => void state.persist({ ...alert, enabled })}
@@ -116,18 +106,17 @@ function SubwaySavedCard({
   ...props
 }: { alert: SubwayAlert; kind: 'time' | 'location' } & Omit<
   ComponentProps<typeof SavedAlertCard>,
-  'subtitle' | 'arrivals' | 'transport' | 'todayControl' | 'mode'
+  'subtitle' | 'arrivals' | 'transport' | 'todayControl'
 >) {
   const presentation = useSubwayAlertPresentation(alert);
   return (
     <SavedAlertCard
       {...props}
       transport="subway"
-      mode={alert.scheduledEnabled && alert.proximityEnabled ? 'both' : kind}
       todayControl={
         <AlertTodayControl transport="subway" alert={alert} kind={kind} busy={props.busy} editing={props.editing} onLongPress={props.onLongPress} />
       }
-      subtitle={subwayAlertSubtitle(presentation)}
+      subtitle={subwayAlertSubtitle(presentation).replace(' · ', '\n')}
       arrivals={<AlertArrivalTimes transport="subway" alert={alert} kind={kind} />}
     />
   );

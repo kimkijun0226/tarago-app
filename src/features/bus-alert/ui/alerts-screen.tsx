@@ -1,4 +1,5 @@
-import { Result } from '@/shared/ui/tds';
+import { space, tone, type } from '@/shared/ui/design';
+import { BottomBar, Button, IconButton, Result } from '@/shared/ui/tds';
 import { EdgeBack } from '@/shared/ui/edge-back';
 import { ArrivalTimeRefresh } from '@/shared/ui/arrival-time-entrance';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
@@ -9,37 +10,31 @@ import { isArrivalRefreshQuery, waitForForegroundRefresh } from '@/shared/api/fo
 import { ListSkeleton } from '@/shared/ui/loading-skeleton';
 import { TransportSelector } from '@/shared/ui/transport-selector';
 import { AlertKindSelector } from './alert-kind-selector';
-import { BrandLogo } from '@/shared/ui/brand-logo';
 import { AppHeader } from '@/shared/ui/app-header';
 import Animated, { Easing, ReduceMotion, useAnimatedRef, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/shared/model/app-store';
-import { ActivityIndicator, BackHandler, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SubwayAlertsPanel } from '@/features/subway/ui/subway-alert-panel';
 import {
   useSubwayAlertScreen,
   type SubwayAlertDraft,
 } from '@/features/subway/model/use-subway-alert-screen';
 import { SafeAreaView } from 'react-native-screens/experimental';
-import { WEEKDAYS, type AlertDraft, type AlertKind } from '../model/alert-form';
+import type { AlertDraft, AlertKind } from '../model/alert-form';
+import { alertConditions } from '../model/alert-conditions';
 import { AlertArrivalTimes, AlertTodayControl } from './alert-arrival-times';
 import { useAlertScreen } from '../model/use-alert-screen';
 import { AlertEditorForm } from './alert-editor-form';
-import { createStyles } from './alert-screen-styles';
-import { alertColors as colors } from './alert-design';
+import { AlertHistoryBell } from './alert-history-bell';
 import {
   AlertNotice,
   AlertPageHeader,
-  AlertPrimaryButton,
   SavedAlertCard,
-  SavedAlertSecondaryText,
   EmptyAlertCard,
 } from './alert-components';
-
-const styles = createStyles(colors);
 
 /** 교통수단은 로컬 선택으로 전환하고 헤더·스크롤 컨테이너를 유지한다. */
 export function AlertsScreenContent({
@@ -60,6 +55,9 @@ export function AlertsScreenContent({
   initialSubwayDraft?: SubwayAlertDraft | null;
 }) {
   const [adding, setAdding] = useState(false);
+  /** 새 예약은 질문에 모두 답한 뒤에만 저장 버튼을 보여준다. */
+  const [scheduleReady, setScheduleReady] = useState(false);
+  const onScheduleReady = useCallback(() => setScheduleReady(true), []);
   const editorScroll = useRef<ScrollView>(null);
   const editorContent = useRef({ editing: false, height: 0 });
   const menu = useAppStore((s) => s.alertMenu);
@@ -96,6 +94,7 @@ export function AlertsScreenContent({
   const setBusDraft = bus.setDraft,
     setSubwayDraft = subway.setDraft;
   const closeEditor = useCallback(() => {
+    setScheduleReady(false);
     if (stackEditor) {
       if (router.canGoBack()) router.back();
       else router.replace('/');
@@ -191,9 +190,16 @@ export function AlertsScreenContent({
       setRefreshing(false);
     }
   };
+  const startAdding = () => {
+    setDismissVersion((version) => version + 1);
+    setAdding(true);
+  };
   const listPending = transport === 'bus' ? bus.isPending : subway.list.isPending;
   const listError = transport === 'bus' ? bus.isError : subway.list.isError;
   const editorVisible = adding || editing;
+  const draft = transport === 'bus' ? bus.draft : subway.draft;
+  const scheduled = draft?.scheduledEnabled ?? kind === 'time';
+  const canSave = editing && (!scheduled || Boolean(draft?.id) || scheduleReady);
   const list = (
     <View
       style={styles.flex}
@@ -208,36 +214,27 @@ export function AlertsScreenContent({
         }}
         edges={{ top: true, left: true, right: true, bottom: true }}
       >
-        <View
-          style={{
-            paddingHorizontal: 16,
-            paddingTop: 0,
-          }}
-        >
+        <View style={styles.header}>
           <AppHeader
-            title="TaraGo"
-            titleVisual={<BrandLogo />}
+            title="알림"
+            large
             right={
-              hasAlerts ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`${transport === 'bus' ? '버스' : '지하철'} 알림 생성`}
-                  disabled={busy}
-                  onPress={() => { setDismissVersion((version) => version + 1); setAdding(true); }}
-                  style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <SymbolView
+              <View style={styles.actions}>
+                <AlertHistoryBell disabled={busy} />
+                {hasAlerts && (
+                  <IconButton
                     name={{ ios: 'plus', android: 'add' }}
-                    size={25}
-                    tintColor={colors.accent}
+                    label={`${transport === 'bus' ? '버스' : '지하철'} 알림 생성`}
+                    disabled={busy}
+                    onPress={startAdding}
                   />
-                </Pressable>
-              ) : null
+                )}
+              </View>
             }
           />
         </View>
         <Animated.View style={[{ overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, refreshSpace]}>
-          {refreshing && <ActivityIndicator color={colors.accent} accessibilityLabel="새로고침 중" />}
+          {refreshing && <ActivityIndicator color={tone.accent} accessibilityLabel="새로고침 중" />}
         </Animated.View>
         <ArrivalTimeRefresh refreshing={refreshing}>
       <Animated.ScrollView
@@ -262,14 +259,13 @@ export function AlertsScreenContent({
         >
           <TransportSelector value={transport} onChange={setTransport} disabled={busy} />
           {listError && !hasAlerts && (
-            <Pressable
-              accessibilityRole="button"
+            <Result
+              image={null}
+              title="알림을 불러오지 못했어요"
+              description="연결을 확인하고 다시 시도해주세요."
+              action="다시 시도"
               onPress={() => void (transport === 'bus' ? bus.refetch() : subway.list.refetch())}
-            >
-              <Text style={{ color: colors.danger, lineHeight: 22 }}>
-                알림 목록을 불러오지 못했어요. 눌러서 다시 시도해주세요.
-              </Text>
-            </Pressable>
+            />
           )}
           {!hasAlerts && !listPending && !listError && (
             <Result
@@ -282,10 +278,10 @@ export function AlertsScreenContent({
                 />
               }
               title={`아직 ${transport === 'bus' ? '버스' : '지하철'} 알림이 없어요`}
-              description={'알림을 만들어 두면 도착 시간을\n앱을 열지 않아도 알 수 있어요'}
+              description={'만들어 두면 앱을 열지 않아도\n도착 시간을 알려드려요'}
               action="알림 만들기"
               accessibilityLabel={`${transport === 'bus' ? '버스' : '지하철'} 알림 생성`}
-              onPress={() => { setDismissVersion((version) => version + 1); setAdding(true); }}
+              onPress={startAdding}
             />
           )}
           {transport === 'bus' ? (
@@ -327,11 +323,12 @@ export function AlertsScreenContent({
   const editor = (
     <EdgeBack enabled={!stackEditor && !busy} onBack={closeEditor} revealBehind={!stackEditor}>
     <SafeAreaView style={styles.page} edges={{ top: true, left: true, right: true, bottom: true }}>
-      <View style={{ paddingHorizontal: 16, paddingTop: 0 }}>
+      <View style={styles.header}>
         <AlertPageHeader
           transport={transport}
           kind={kind}
           editing={editing}
+          saved={Boolean(transport === 'bus' ? bus.draft?.id : subway.draft?.id)}
           busy={busy}
           onBack={closeEditor}
           onDelete={
@@ -363,7 +360,7 @@ export function AlertsScreenContent({
         }}
         style={styles.flex}
         contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={[styles.content, !editing && { flexGrow: 1 }]}
+        contentContainerStyle={styles.content}
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -378,11 +375,20 @@ export function AlertsScreenContent({
             }}
           />
         ) : transport === 'bus' ? (
-          <BusAlertsPanel state={bus} />
+          <BusAlertsPanel state={bus} onScheduleReady={onScheduleReady} />
         ) : (
-          <SubwayAlertsPanel state={subway} />
+          <SubwayAlertsPanel state={subway} onScheduleReady={onScheduleReady} />
         )}
       </ScrollView>
+      {canSave && (
+        <BottomBar>
+          <Button
+            title={draft?.id ? '변경 사항 저장' : '알림 저장'}
+            busy={busy}
+            onPress={() => void (transport === 'bus' ? bus.submit() : subway.submit())}
+          />
+        </BottomBar>
+      )}
     </SafeAreaView>
     </EdgeBack>
   );
@@ -401,7 +407,9 @@ function BusAlertsPanel({
   scrollableRef,
   onDragActive,
   dismissVersion,
+  onScheduleReady,
 }: {
+  onScheduleReady?: () => void;
   state: ReturnType<typeof useAlertScreen>;
   all?: boolean;
   scrollableRef?: import('react-native-reanimated').AnimatedRef<ScrollView>;
@@ -443,13 +451,7 @@ function BusAlertsPanel({
             threshold={state.threshold}
             setThreshold={state.setThreshold}
             disabled={busy}
-            footer={
-              <AlertPrimaryButton
-                title={draft.id ? '변경 사항 저장' : '알림 저장'}
-                busy={busy}
-                onPress={() => void state.submit()}
-              />
-            }
+            onScheduleReady={onScheduleReady}
           />
         </>
       ) : !all ? (
@@ -465,22 +467,16 @@ function BusAlertsPanel({
                 <SavedAlertCard
                   editing={editing}
                   onLongPress={beginEditing}
-                  compact={all}
                   transport="bus"
-                  mode={alert.scheduledEnabled && alert.proximityEnabled ? 'both' : kind}
                   todayControl={
                     <AlertTodayControl transport="bus" alert={alert} kind={kind} busy={busy} editing={editing} onLongPress={beginEditing} />
                   }
-                  title={`${alert.busNumber}번 버스`}
-                  subtitle={[normalizeBusStopNumber(alert.stop.arsId), alert.stop.name].filter(Boolean).join(' · ')}
+                  title={`${alert.busNumber}번`}
+                  subtitle={[alert.stop.name, normalizeBusStopNumber(alert.stop.arsId)].filter(Boolean).join(' · ')}
                   direction={<SavedBusAlertDirection alert={alert} />}
                   arrivals={<AlertArrivalTimes transport="bus" alert={alert} kind={kind} />}
-                  summary={
-                    kind === 'time'
-                      ? `도착 ${alert.thresholdMinutes === 60 ? '1시간' : `${alert.thresholdMinutes}분`} 전${alert.advanceRepeatMinutes ? `부터 · ${alert.advanceRepeatMinutes}분마다` : ''}`
-                      : `${alert.radius}m · ${alert.repeatMinutes === 0 ? '한 번만' : `${alert.repeatMinutes ?? 5}분마다`}`
-                  }
-                  detail={`${alert.days.map((day) => WEEKDAYS[day]).join(' · ')}${kind === 'time' ? ` · ${alert.startTime}–${alert.endTime}${state.pushStatus?.ready === false ? ' · 알림 연결 필요' : ''}` : ''}${alert.scheduledEnabled && alert.proximityEnabled ? ' · 시간·위치 함께 사용' : ''}`}
+                  conditions={alertConditions(alert)}
+                  notice={alert.enabled && state.pushStatus?.ready === false ? '알림 연결이 필요해요' : undefined}
                   enabled={alert.enabled}
                   busy={busy}
                   onToggle={(value) => void state.toggle(alert, value)}
@@ -503,5 +499,13 @@ function SavedBusAlertDirection({ alert }: { alert: BusAlert }) {
     (alert.stationSeq === undefined || arrival.stationSeq === alert.stationSeq) &&
     (arrival.direction || arrival.nextStopName));
   const direction = (route?.direction || route?.nextStopName)?.replace(/\s*방면$/, '').trim();
-  return direction ? <SavedAlertSecondaryText>{direction} 방면</SavedAlertSecondaryText> : null;
+  return direction ? <Text numberOfLines={1} style={type.body}>{direction} 방면</Text> : null;
 }
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  page: { flex: 1, backgroundColor: tone.page },
+  header: { paddingHorizontal: space.m },
+  actions: { flexDirection: 'row' },
+  content: { flexGrow: 1, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },
+});

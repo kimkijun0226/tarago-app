@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { round, space, tone, type } from '@/shared/ui/design';
+import { Button, Card } from '@/shared/ui/tds';
 import { RevealSection } from '@/shared/ui/reveal-section';
 import { AlertChoice, AlertWeekdays } from './alert-components';
 import { AlertTimeRange } from './alert-time-field';
 import { AlertScheduleSummary } from './alert-schedule-summary';
-import { alertColors as c } from './alert-design';
 
 type Schedule = {
   id?: string;
@@ -86,8 +87,8 @@ export function AlertScheduleFields({
   return (
     <>
       <RevealSection order={order}>
-        <View style={s.card}>
-          <Text style={s.question}>언제 알림을 보내드릴까요?</Text>
+        <Card>
+          <Text style={type.title}>요일과 시간</Text>
           <AlertWeekdays
             days={value.days}
             disabled={disabled}
@@ -100,25 +101,17 @@ export function AlertScheduleFields({
             onChange={(times) => onChange({ ...value, ...times })}
           />
           {step === 0 && (
-            <Pressable
-              accessibilityRole="button"
-              disabled={disabled || !scheduleValid}
-              onPress={() => setStep(1)}
-              style={[s.next, !scheduleValid && s.disabled]}
-            >
-              <Text style={s.nextText}>다음</Text>
-            </Pressable>
+            <Button variant="weak" title="다음" disabled={disabled || !scheduleValid} onPress={() => setStep(1)} />
           )}
-        </View>
+        </Card>
       </RevealSection>
       {step >= 1 && (
         <RevealSection order={0}>
-          <View style={s.card}>
-            <Text style={s.question}>몇 분 전부터 알려드릴까요?</Text>
+          <Card>
+            <Text style={type.title}>몇 분 전부터 알려드릴까요?</Text>
             <View style={s.choices}>
               {[10, 30, 60].map((n) => (
-                <AlertChoice
-                  key={n}
+                <View key={n} style={s.choice}><AlertChoice
                   label={`${n}분 전`}
                   selected={minutes === n}
                   disabled={disabled}
@@ -126,11 +119,11 @@ export function AlertScheduleFields({
                     selectMinutes(String(n));
                     setStep((current) => Math.max(2, current));
                   }}
-                />
+                /></View>
               ))}
             </View>
             <View style={s.custom}>
-              <Text style={s.caption}>직접 입력</Text>
+              <Text style={[type.strong, { flex: 1 }]}>직접 입력</Text>
               <TextInput
                 accessibilityLabel="알림 시작, 1분에서 60분 전"
                 value={threshold}
@@ -140,29 +133,21 @@ export function AlertScheduleFields({
                 onChangeText={selectMinutes}
                 style={s.input}
               />
-              <Text style={s.caption}>분 전</Text>
+              <Text style={type.strong}>분 전</Text>
               {step === 1 && (
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={disabled || !valid}
-                  onPress={() => setStep(2)}
-                  style={s.confirm}
-                >
-                  <Text style={s.link}>선택</Text>
-                </Pressable>
+                <Button variant="weak" title="선택" disabled={disabled || !valid} onPress={() => setStep(2)} />
               )}
             </View>
-          </View>
+          </Card>
         </RevealSection>
       )}
       {step >= 2 && (
         <RevealSection order={0}>
-          <View style={s.card}>
-            <Text style={s.question}>얼마나 자주 알려드릴까요?</Text>
+          <Card>
+            <Text style={type.title}>얼마나 자주 알려드릴까요?</Text>
             <View style={s.choices}>
               {[0, 10, 5].map((n) => (
-                <AlertChoice
-                  key={n}
+                <View key={n} style={s.choice}><AlertChoice
                   label={n ? `${n}분마다` : '한 번만'}
                   selected={interval === n}
                   disabled={disabled || !valid || (n > 0 && n >= minutes)}
@@ -171,17 +156,17 @@ export function AlertScheduleFields({
                     update(minutes, n, urgent ?? false);
                     setStep((current) => Math.max(3, current));
                   }}
-                />
+                /></View>
               ))}
             </View>
-          </View>
+          </Card>
         </RevealSection>
       )}
       {step >= 3 && (
         <RevealSection order={0}>
-          <View style={s.card}>
-            <Text style={s.question}>도착 직전에는 더 자주 알려드릴까요?</Text>
-            <View style={s.choices}>
+          <Card>
+            <Text style={type.title}>도착 직전에는 더 자주 알려드릴까요?</Text>
+            <View style={{ gap: space.s }}>
               {[false, true].map((active) => (
                 <AlertChoice
                   key={String(active)}
@@ -198,7 +183,7 @@ export function AlertScheduleFields({
                 />
               ))}
             </View>
-          </View>
+          </Card>
         </RevealSection>
       )}
       {step >= 4 && valid && scheduleValid && interval !== null && urgent !== null && (
@@ -217,34 +202,16 @@ export function AlertScheduleFields({
   );
 }
 const s = StyleSheet.create({
-  card: {
-    backgroundColor: c.surface,
-    borderRadius: 24,
-    padding: 22,
-    gap: 18,
-  },
-  question: { fontSize: 20, lineHeight: 28, fontWeight: '700', color: c.text, letterSpacing: -0.4 },
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  custom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  caption: { fontSize: 13, color: c.secondaryText },
+  choices: { flexDirection: 'row', gap: space.s },
+  choice: { flex: 1 },
+  custom: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   input: {
-    width: 58,
-    height: 40,
+    ...type.number,
+    lineHeight: undefined,
+    width: 72,
+    height: 56,
     textAlign: 'center',
-    backgroundColor: c.secondarySurface,
-    borderRadius: 10,
-    color: c.text,
-    fontSize: 18,
-    fontWeight: '600',
+    backgroundColor: tone.well,
+    borderRadius: round.control,
   },
-  next: {
-    alignItems: 'center',
-    paddingVertical: 16,
-    borderRadius: 16,
-    backgroundColor: c.accentSurface,
-  },
-  nextText: { color: c.accent, fontSize: 15, fontWeight: '600' },
-  disabled: { opacity: 0.4 },
-  confirm: { paddingHorizontal: 12, paddingVertical: 10 },
-  link: { color: c.accent, fontSize: 14, fontWeight: '600' },
 });

@@ -1,5 +1,6 @@
-import { Switch } from '@/shared/ui/tds';
-import { useState, type ReactNode, type Dispatch, type SetStateAction } from 'react';
+import { space, type } from '@/shared/ui/design';
+import { Card, Switch } from '@/shared/ui/tds';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { AlertSetupNote } from '@/features/bus-alert/ui/alert-components';
 import { RevealSection } from '@/shared/ui/reveal-section';
 import { AlertVoiceField } from '@/features/bus-alert/ui/alert-voice-field';
@@ -8,10 +9,6 @@ import { Text, View } from 'react-native';
 import type { AlertDraft, AlertKind } from '../model/alert-form';
 import { AlertLocationFields } from './alert-location-fields';
 import { AlertScheduleFields } from './alert-schedule-fields';
-import { createStyles } from './alert-screen-styles';
-import { alertColors as colors } from './alert-design';
-
-const styles = createStyles(colors);
 
 /** 버스 알림의 입력 UI. 서버 저장과 권한 확인은 컨트롤러 훅이 담당한다. */
 export function AlertEditorForm({
@@ -21,7 +18,7 @@ export function AlertEditorForm({
   threshold,
   setThreshold,
   disabled = false,
-  footer,
+  onScheduleReady,
 }: {
   draft: AlertDraft;
   setDraft: Dispatch<SetStateAction<AlertDraft | null>>;
@@ -29,7 +26,7 @@ export function AlertEditorForm({
   threshold: string;
   setThreshold: Dispatch<SetStateAction<string>>;
   disabled?: boolean;
-  footer?: ReactNode;
+  onScheduleReady?: () => void;
 }) {
   const [scheduleComplete, setScheduleComplete] = useState(Boolean(draft.id));
   const showSchedule = draft.scheduledEnabled ?? kind === 'time';
@@ -48,7 +45,10 @@ export function AlertEditorForm({
         <>
           <AlertScheduleFields
             value={draft}
-            onComplete={() => setScheduleComplete(true)}
+            onComplete={() => {
+              setScheduleComplete(true);
+              onScheduleReady?.();
+            }}
             threshold={threshold}
             disabled={disabled}
             onThresholdChange={setThreshold}
@@ -87,23 +87,20 @@ export function AlertEditorForm({
             />
           </RevealSection>
           <RevealSection order={6}>
-            <View style={styles.card}>
-              <View style={styles.heading}>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={styles.sectionTitle}>차량번호 표시</Text>
-                  <Text style={styles.detail}>버스 번호판 뒤 4자리를 알림에 표시해요.</Text>
-                </View>
-                <Switch
-                  label="버스 번호판 뒤 4자리 표시"
-                  disabled={disabled}
-                  value={draft.showVehicleNumber ?? Boolean(draft.id)}
-                  onChange={(showVehicleNumber) => setDraft({ ...draft, showVehicleNumber })}
-                />
+            <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={{ flex: 1, gap: space.s }}>
+                <Text style={type.title}>차량번호 표시</Text>
+                <Text style={type.body}>번호판 뒤 4자리를 함께 알려드려요.</Text>
               </View>
-            </View>
+              <Switch
+                label="버스 번호판 뒤 4자리 표시"
+                disabled={disabled}
+                value={draft.showVehicleNumber ?? Boolean(draft.id)}
+                onChange={(showVehicleNumber) => setDraft({ ...draft, showVehicleNumber })}
+              />
+            </Card>
           </RevealSection>
           <AlertSetupNote scheduled={showSchedule} proximity={showLocation} />
-          {footer}
         </>
       )}
     </>
