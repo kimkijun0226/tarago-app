@@ -1,24 +1,11 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { createContext, useContext, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SkeletonBlock } from './loading-skeleton';
 import { appColors } from './theme';
 import { fadeOut } from './motion';
 
-const ArrivalTimePending = createContext(false);
 const ArrivalTimeRefreshing = createContext(false);
-
-/** Keep the tab mounted and reserve the entrance treatment for arrival times. */
-export function ArrivalTimeEntrance({ children }: { children: ReactNode }) {
-  const [pending, setPending] = useState(true);
-  useFocusEffect(useCallback(() => {
-    setPending(true);
-    const timer = setTimeout(() => setPending(false), 1_000);
-    return () => clearTimeout(timer);
-  }, []));
-  return <ArrivalTimePending.Provider value={pending}>{children}</ArrivalTimePending.Provider>;
-}
 
 export function ArrivalTimeRefresh({ refreshing, children }: { refreshing: boolean; children: ReactNode }) {
   return <ArrivalTimeRefreshing.Provider value={refreshing}>{children}</ArrivalTimeRefreshing.Provider>;
@@ -26,19 +13,16 @@ export function ArrivalTimeRefresh({ refreshing, children }: { refreshing: boole
 
 export function useArrivalTimeRefreshing() { return useContext(ArrivalTimeRefreshing); }
 
-export function useArrivalTimeEntering() { return useContext(ArrivalTimePending); }
-
-export function ArrivalTimeSlot({ children, pending = false, animateEntrance = true, indicator = false, alignRight = false }: { children: ReactNode; pending?: boolean; animateEntrance?: boolean; indicator?: boolean; alignRight?: boolean }) {
-  const entering = useArrivalTimeEntering();
-  const showSkeleton = (animateEntrance && entering) || pending;
+/** 표시할 시간이 아직 없을 때만 자리표시를 보여 준다. 이미 받은 시간은 가리지 않는다. */
+export function ArrivalTimeSlot({ children, pending = false, indicator = false, alignRight = false }: { children: ReactNode; pending?: boolean; indicator?: boolean; alignRight?: boolean }) {
   return (
     <View style={styles.slot}>
-      <View style={showSkeleton ? styles.hidden : undefined}
-        accessibilityElementsHidden={showSkeleton}
-        importantForAccessibility={showSkeleton ? 'no-hide-descendants' : 'auto'}>
+      <View style={pending ? styles.hidden : undefined}
+        accessibilityElementsHidden={pending}
+        importantForAccessibility={pending ? 'no-hide-descendants' : 'auto'}>
         {children}
       </View>
-      {showSkeleton && (
+      {pending && (
         <Animated.View pointerEvents="none" exiting={fadeOut} style={styles.overlay}>
           {indicator ? <ArrivalTimeIndicator alignRight={alignRight} /> : <SkeletonBlock width="100%" height={10} />}
         </Animated.View>

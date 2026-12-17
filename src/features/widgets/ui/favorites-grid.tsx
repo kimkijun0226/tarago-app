@@ -1,4 +1,4 @@
-import { ArrivalTimeIndicator, useArrivalTimeEntering, useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
+import { ArrivalTimeIndicator, useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
 import { EditWiggle } from '@/shared/ui/edit-wiggle';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import Sortable, { type SortableGridRenderItem } from 'react-native-sortables';
@@ -226,11 +226,9 @@ export function FavoritesGrid({
 /** 확대 값은 그리드에서 공유해 드래그 포털로 옮겨질 때도 복귀 애니메이션을 이어간다. */
 function Arrival({ item, diameter }: { item: WidgetTarget; diameter: number }) {
   const { direction, time, color, remainingSeconds, loading } = useWidgetArrival(item);
-  const entering = useArrivalTimeEntering();
   const refreshing = useArrivalTimeRefreshing();
-  const showLoading = entering || refreshing || (
-    loading && remainingSeconds === null && time !== '운행 종료' && !time.startsWith('첫차')
-  );
+  const showLoading = (loading || refreshing) && remainingSeconds === null &&
+    (time === '—' || /오류|갱신/.test(time));
   const title = item.transport === 'subway' && item.expressOnly ? `${item.title} · 급행` : item.title;
   const textScale = Math.max(1, Math.min(1.35, diameter / 80));
   const minutes = time.match(/\d+분/)?.[0];
@@ -244,7 +242,7 @@ function Arrival({ item, diameter }: { item: WidgetTarget; diameter: number }) {
       /오류|갱신/.test(time) ? '갱신\n지연' : time.split('\n')[0];
   const big = remainingSeconds !== null ? timer ?? minutes ?? time : firstDeparture;
   const caption = remainingSeconds === null && firstDeparture ? '첫차' :
-    time.includes('배차') ? '배차 예상' : time.includes('시간표') ? '시간표' : /예상|약/.test(time) ? '예상' : '';
+    time.includes('배차') ? '배차 예상' : /예상|약/.test(time) ? '예상' : '';
   const heading = direction.split(' · ').at(-1)?.trim() ?? direction;
   const place = item.transport === 'subway' ? `${item.stationName.replace(/역$/, '')}역` : item.stationName;
   return (

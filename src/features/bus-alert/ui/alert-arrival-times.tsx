@@ -58,11 +58,10 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
   const subwayStationName =
     props.transport === 'subway' && props.active && focused ? props.alert.stationName : '';
   const station = useSubwayStation(subwayStationName);
-  const day = new Date(now + 6 * 3_600_000).getUTCDay();
   const timetable = useSubwayTimetable(
     subwayStationName,
     props.transport === 'subway' ? props.alert.lineId : '',
-    day === 0 ? 'holiday' : day === 6 ? 'saturday' : 'weekday',
+    'today',
     props.active && focused,
   );
   const query = props.transport === 'bus' ? bus : subway;
@@ -142,9 +141,9 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
       .filter((train, index, rows) => !train.trainId || rows.findIndex((row) => row.trainId === train.trainId) === index)
       .slice(0, 2)
       .map((train) => {
-        const elapsed = train.etaSource === 'schedule' && candidates === scheduled ? 0 : Math.max(0, now - fetched) / 1000;
-        const prefix = train.etaSource === 'schedule' ? '시간표 기준 · ' : train.etaSource === 'estimated' ? '예상 ' : '';
-        const time = train.etaSeconds === null ? '곧 도착' : formatEta(Math.max(0, train.etaSeconds - elapsed));
+        const elapsed = scheduled.includes(train) ? 0 : Math.max(0, now - fetched) / 1000;
+        const prefix = train.etaSource === 'estimated' ? '예상 ' : '';
+        const time = train.arrivalMessage === '곧 출발' ? '곧 출발' : train.etaSeconds === null ? '곧 도착' : formatEta(Math.max(0, train.etaSeconds - elapsed));
         return `${prefix}${time}${train.destination ? ` · ${train.destination.replace(/행$/, '')}행` : ''}`;
       });
     if (!times.length && timetable.data && !timetable.data.stale) {
@@ -161,15 +160,15 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
   return (
     <View style={{ gap: 6 }}>
       {[0, 1].map((index) => (
-          <ArrivalTimeSlot key={index} indicator alignRight animateEntrance={props.active && Boolean(times[index]) && times[index] !== '운행 종료'}
-            pending={props.active && (refreshing || (!times[index] && query.isFetching))}>
+          <ArrivalTimeSlot key={index} indicator alignRight
+            pending={props.active && !times[index] && (refreshing || query.isFetching)}>
           <Text
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.85}
             style={{
               textAlign: 'right',
-              color: times[index] && /분|초|곧 도착/.test(times[index]) && !/시간표|예상|배차|재조회/.test(times[index])
+              color: times[index] && /분|초|곧 도착|곧 출발/.test(times[index]) && !/예상|배차|재조회/.test(times[index])
                 ? '#E5484D' : colors.secondaryText,
               fontSize: 14,
               fontWeight: '600',

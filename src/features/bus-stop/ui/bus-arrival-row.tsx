@@ -47,7 +47,7 @@ export const BusArrivalRow = memo(function BusArrivalRow({ group, onSelectRoute,
         <ArrivalTime arrival={group.first} />
         {group.second ? <ArrivalTime arrival={group.second} next /> : null}
       </View>
-      {fetching && (
+      {fetching && group.first.etaSeconds === null && (
         <View pointerEvents="none" style={styles.loading} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <ArrivalTimeIndicator />
         </View>
