@@ -28,8 +28,11 @@ const TASK = 'tarago-stop-proximity';
 const POSITION_TASK = 'tarago-proximity-position';
 let positionSync: Promise<void> = Promise.resolve();
 
-/** Android 버스 알림이 사용할 중요도·소리 설정 채널 식별자다. */
-const CHANNEL = 'bus-arrivals';
+/** 서버가 보내는 Android 채널 ID다. 만든 채널의 진동은 바꿀 수 없어 설정을 바꾸면 새 ID를 쓴다. */
+const CHANNELS = [
+  { id: 'bus-arrivals-v2', previousId: 'bus-arrivals', name: '버스 도착 알림' },
+  { id: 'subway-arrivals-v2', previousId: 'subway-arrivals', name: '지하철 도착 알림' },
+];
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -169,20 +172,24 @@ export function syncProximityPositions() {
   return next;
 }
 
+/** 진동이 켜진 Android 도착 알림 채널을 준비하고 진동 설정이 없던 이전 채널을 정리한다. */
+async function prepareNotificationChannels() {
+  if (Platform.OS !== 'android') return;
+  for (const { id, previousId, name } of CHANNELS) {
+    await Notifications.setNotificationChannelAsync(id, {
+      name,
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: 'default',
+      vibrationPattern: [0, 400, 200, 400],
+      enableVibrate: true,
+    });
+    await Notifications.deleteNotificationChannelAsync(previousId);
+  }
+}
+
 /** 접근 알림 동작과 Android 채널을 준비하고 알림 권한 거절을 오류로 전달한다. */
 export async function ensureNotificationPermission() {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: '버스 도착 알림',
-      importance: Notifications.AndroidImportance.HIGH,
-      sound: 'default',
-    });
-    await Notifications.setNotificationChannelAsync('subway-arrivals', {
-      name: '지하철 도착 알림',
-      importance: Notifications.AndroidImportance.HIGH,
-      sound: 'default',
-    });
-  }
+  await prepareNotificationChannels();
 
   /** OS 알림 권한 요청 결과로, 거절되면 설정 저장 흐름에 이유를 전달한다. */
   const current = await Notifications.getPermissionsAsync();
@@ -229,6 +236,8 @@ export async function preparePush(
     process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
   if (!projectId) return '예약 알림을 받으려면 EAS 프로젝트 연결과 APNs/FCM 푸시 설정이 필요해요.';
   try {
+    // 이미 알림을 쓰던 사용자는 다시 저장하지 않으므로 앱을 열 때도 채널을 준비한다.
+    await prepareNotificationChannels();
     // 리스너가 전달한 토큰을 사용해야 네이티브 토큰 요청이 리스너를 다시 실행하지 않는다.
     /** 현재 네이티브 토큰에 대응하는 Expo 푸시 토큰으로 서버 기기 등록에 전달한다. */
     const token = await Notifications.getExpoPushTokenAsync({ projectId, devicePushToken });

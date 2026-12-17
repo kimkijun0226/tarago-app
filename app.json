@@ -17,6 +17,9 @@
         },
         "ITSAppUsesNonExemptEncryption": false
       },
+      "entitlements": {
+        "com.apple.developer.usernotifications.time-sensitive": true
+      },
       "appleTeamId": "V6BDRRK4FQ",
       "buildNumber": "12"
     },
