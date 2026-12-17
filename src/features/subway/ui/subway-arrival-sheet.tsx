@@ -155,26 +155,15 @@ export function SubwayArrivalSheet({
 
   /** 전체 도착 열차 중 현재 선택한 노선의 열차만 남긴 목록이다. */
 
-  // 03시 이전에는 전날 영업일의 24시 이후 열차를 기준으로 첫차·막차를 비교한다.
-  /** 한국 시간 새벽 3시를 경계로 계산한 영업일의 요일이다. */
-  const serviceDay = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Seoul',
-    weekday: 'short',
-  }).format(now - 3 * 3_600_000);
-
-  /** 영업일의 토요일·일요일 여부로 선택한 기본 시간표 유형이다. 별도 공휴일 판정은 하지 않는다. */
-  const serviceDayType: SubwayDayType =
-    serviceDay === 'Sat' ? 'saturday' : serviceDay === 'Sun' ? 'holiday' : 'weekday';
-
-  /** 사용자가 고른 요일 유형을 우선하고 없으면 현재 영업일 유형을 사용한다. */
-  const dayType = chosenDay ?? serviceDayType;
-
   /** 운행 상태 판정에 사용할 현재 영업일의 공식 시간표 Query다. 모달에서 고른 날짜와 구분한다. */
   const timetable = useSubwayTimetable(
     stationName,
     line?.lineId ?? lines.find(([name]) => name === lineName)?.[1] ?? '',
-    serviceDayType,
+    'today',
   );
+
+  /** 사용자가 고른 요일 유형을 우선하고 없으면 공휴일을 반영한 오늘의 시간표 유형을 쓴다. */
+  const dayType = chosenDay ?? timetable.data?.dayType ?? 'weekday';
 
   const normalized = normalizeSubwayDirections(line, arrivals, timetable.data?.directions);
   const fetchedAt = Date.parse(query.data?.fetchedAt ?? '');
@@ -210,8 +199,9 @@ export function SubwayArrivalSheet({
     const live = lineArrivals.filter((train) => train.direction === direction);
     return preferredSubwayArrivals(live, scheduleArrivals.filter((train) => train.direction === direction));
   });
+  // 실시간 열차가 있으면 역 정보를 기다리지 않고 먼저 보여 준다.
   const loadingArrivals = Boolean(lineName) &&
-    (station.isPending || (usingTimetable ? Boolean(line?.lineId) && timetable.isPending : query.isPending));
+    (usingTimetable || !lineArrivals.length) && (station.isPending || (usingTimetable ? Boolean(line?.lineId) && timetable.isPending : query.isPending));
 
   /** 유효한 방면 상세 선택이 있으면 해당 방면 하나만 남긴 화면 목록이다. */
   const displayedDirections =
@@ -454,7 +444,7 @@ export function SubwayArrivalSheet({
                       </Pressable>
                     </View>
                     <View style={s.refreshRow}>
-                      <Text style={s.clock}>{usingTimetable ? '시간표 기준' : updatedAt}</Text>
+                      <Text style={s.clock}>{tab === 'live' ? updatedAt : ''}</Text>
                     </View>
                   </View>
                 </>

@@ -144,14 +144,14 @@ export function buildFavoriteArrival(
     const liveFetchedAt = Date.parse(subway.data?.fetchedAt ?? '');
     const trains = getFavoriteLiveTrains(item, source, liveFetchedAt, now, line);
     const fallback =
-      !trains.length && timetable
+      timetable && trains.every((train) => train.etaSource === 'schedule')
         ? getUpcomingTrains(
             getScheduledArrivals(normalized.scheduled, item.lineId, item.title, now, item.stationName).filter(
               (train) => matchesFavoriteSubwayTrain(item, selectedDirection, train),
             ),
           )
         : [];
-    const first = preferredSubwayArrivals(trains, fallback)[0];
+    const first = getUpcomingTrains(preferredSubwayArrivals(trains, fallback))[0];
     if (!first && timetable && !timetable.stale) {
       const matching = normalized.scheduled
         .filter((entry) => selectedDirection === 'all' || entry.direction === selectedDirection)
@@ -170,19 +170,16 @@ export function buildFavoriteArrival(
     }
     if (first) {
       direction = `${item.directionLabel} · ${first.destination.replace(/행$/, '')}행`;
-      const fetchedAt = first === fallback[0] ? now : liveFetchedAt;
+      const fetchedAt = fallback.includes(first) ? now : liveFetchedAt;
       if (!Number.isFinite(fetchedAt) || now - fetchedAt >= 90_000) time = '—';
+      else if (first.arrivalMessage === '곧 출발') time = '곧 출발';
       else if (first.arrivalCode === '0') time = '진입';
       else if (first.arrivalCode === '1') time = '도착';
       else if (first.etaSeconds !== null && first.etaSeconds > 0)
         time = eta(
           first.etaSeconds,
           fetchedAt,
-          first.etaSource === 'schedule'
-            ? '시간표 '
-            : first.etaSource === 'estimated'
-              ? '예상 '
-              : '',
+          first.etaSource === 'estimated' ? '예상 ' : '',
         );
       else
         time =

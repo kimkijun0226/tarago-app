@@ -37,12 +37,12 @@ export function useWidgetArrival(item: WidgetTarget) {
   const needsSchedule =
     item.transport === 'subway' &&
     !subway.isPending &&
-    !getFavoriteLiveTrains(item, liveTrains, Date.parse(subway.data?.fetchedAt ?? ''), now, line).length;
-  const day = new Date(now + 6 * 3_600_000).getUTCDay();
+    !getFavoriteLiveTrains(item, liveTrains, Date.parse(subway.data?.fetchedAt ?? ''), now, line)
+      .some((train) => train.etaSource !== 'schedule');
   const timetable = useSubwayTimetable(
     item.transport === 'subway' ? item.stationName : '',
     item.transport === 'subway' ? item.lineId : '',
-    day === 0 ? 'holiday' : day === 6 ? 'saturday' : 'weekday',
+    'today',
     focused && needsSchedule,
   );
   const result = buildFavoriteArrival(

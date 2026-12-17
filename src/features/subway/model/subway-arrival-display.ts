@@ -12,9 +12,11 @@ import { terminatesAtStation } from './subway-direction';
  * @returns 도착시간과 정보의 오래됨 여부. 예정 초가 없으면 시간 문구는 비운다.
  */
 export function getArrivalTime(arrival: SubwayArrival, now: number, elapsed: number) {
+  // 출발 시각이 됐지만 아직 떠나지 않은 이 역 출발 열차다.
+  if (arrival.arrivalMessage === '곧 출발') return { text: '곧 출발', stale: false };
   if (arrival.etaSource === 'schedule' && arrival.etaSeconds !== null) {
     const seconds = Math.max(0, Math.ceil(arrival.etaSeconds - elapsed));
-    return { text: `시간표 · ${Math.floor(seconds / 60)}분 ${seconds % 60}초`, stale: false };
+    return { text: `${Math.floor(seconds / 60)}분 ${seconds % 60}초`, stale: false };
   }
   const receivedAt =
     arrival.etaSource === 'estimated' ? arrival.etaPositionReceivedAt : arrival.receivedAt;
@@ -83,8 +85,8 @@ export function isUsableSubwayArrival(train: SubwayArrival, fetchedAt: number, n
   const receipt = Date.parse((train.etaSource === 'estimated'
     ? train.etaPositionReceivedAt : train.receivedAt) ?? '');
   const receiptAge = now - receipt;
-  // 서버가 열차 위치를 3분마다 갱신하므로 예측은 그동안 유지한다. 짧게 자르면 시간표와 번갈아 표시된다.
-  if (train.etaSource !== 'schedule' && Number.isFinite(receipt) && receiptAge > (estimated ? 195_000 : 120_000)) return false;
+  // 서버가 최대 6분 전 위치까지 예측에 쓰므로 그동안 유지한다. 짧게 자르면 시간표와 번갈아 표시된다.
+  if (train.etaSource !== 'schedule' && Number.isFinite(receipt) && receiptAge > (estimated ? 375_000 : 120_000)) return false;
   // 서버 예측의 하한은 15초다. 오래된 위치에서 나온 하한값은 이미 지나간 열차일 수 있다.
   if (estimated && receiptAge > 60_000 && train.etaSeconds !== null && train.etaSeconds <= 15) return false;
   if (train.arrivalCode === '0' || train.arrivalCode === '1') return age < 30;
@@ -92,13 +94,15 @@ export function isUsableSubwayArrival(train: SubwayArrival, fetchedAt: number, n
     train.etaSeconds > 0 && train.etaSeconds >= Math.max(0, age) - 15;
 }
 
-/** 공식 실시간, 열차 위치 예측, 시간표 순으로 하나의 근거만 고른다. 지도·즐겨찾기·알림이 함께 쓴다. */
+/**
+ * 운행 중인 열차가 하나라도 있으면 서버가 합친 목록(실시간·위치 예측·이 역 출발 열차)을 모두 쓰고, 없으면 시간표를 쓴다.
+ * 서버가 열차번호로 중복을 제거하므로 공식 정보에 없는 더 빠른 열차도 숨기지 않는다. 지도·즐겨찾기·알림이 함께 쓴다.
+ */
 export function preferredSubwayArrivals(live: SubwayArrival[], scheduled: SubwayArrival[]) {
-  const official = live.filter((train) => train.etaSource !== 'estimated' && train.etaSource !== 'schedule');
-  if (official.length) return official;
-  const estimated = live.filter((train) => train.etaSource === 'estimated');
-  if (estimated.length) return estimated;
-  return scheduled.length ? scheduled : live;
+  if (live.some((train) => train.etaSource !== 'schedule')) return live;
+  // 시간표에서는 지난 시각의 열차가 빠지므로, 출발을 기다리는 열차는 서버 목록에서 이어받는다.
+  const trains = new Set(scheduled.map((train) => `${train.direction}:${train.trainId}`));
+  return [...live.filter((train) => !trains.has(`${train.direction}:${train.trainId}`)), ...scheduled];
 }
 
 /** 같은 방면의 일반·급행 후보를 실제 도착시간, 없으면 남은 역 수 순으로 정렬한다. */
