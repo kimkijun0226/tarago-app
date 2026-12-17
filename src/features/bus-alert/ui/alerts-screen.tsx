@@ -1,4 +1,4 @@
-import { space, tone, type } from '@/shared/ui/design';
+import { space, tone } from '@/shared/ui/design';
 import { BottomBar, Button, IconButton, Result } from '@/shared/ui/tds';
 import { EdgeBack } from '@/shared/ui/edge-back';
 import { ArrivalTimeRefresh } from '@/shared/ui/arrival-time-entrance';
@@ -16,7 +16,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/shared/model/app-store';
-import { ActivityIndicator, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SubwayAlertsPanel } from '@/features/subway/ui/subway-alert-panel';
 import {
   useSubwayAlertScreen,
@@ -472,7 +472,7 @@ function BusAlertsPanel({
                     <AlertTodayControl transport="bus" alert={alert} kind={kind} busy={busy} editing={editing} onLongPress={beginEditing} />
                   }
                   title={`${alert.busNumber}번`}
-                  subtitle={[alert.stop.name, normalizeBusStopNumber(alert.stop.arsId)].filter(Boolean).join(' · ')}
+                  subtitle={alert.stop.name}
                   direction={<SavedBusAlertDirection alert={alert} />}
                   arrivals={<AlertArrivalTimes transport="bus" alert={alert} kind={kind} />}
                   conditions={alertConditions(alert)}
@@ -499,7 +499,9 @@ function SavedBusAlertDirection({ alert }: { alert: BusAlert }) {
     (alert.stationSeq === undefined || arrival.stationSeq === alert.stationSeq) &&
     (arrival.direction || arrival.nextStopName));
   const direction = (route?.direction || route?.nextStopName)?.replace(/\s*방면$/, '').trim();
-  return direction ? <Text numberOfLines={1} style={type.body}>{direction} 방면</Text> : null;
+  // 방면을 모를 때만 정류소 번호로 반대편 정류소와 구분한다.
+  const detail = direction ? `${direction} 방면` : normalizeBusStopNumber(alert.stop.arsId);
+  return detail ? ` · ${detail}` : null;
 }
 
 const styles = StyleSheet.create({

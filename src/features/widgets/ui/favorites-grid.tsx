@@ -7,7 +7,7 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { round, space, tone, type } from '@/shared/ui/design';
-import { IconBadge, IconButton, palette } from '@/shared/ui/tds';
+import { IconButton, palette } from '@/shared/ui/tds';
 import { TransportIcon } from '@/shared/ui/transport-icon';
 import { useWidgetArrival } from '../model/use-widget-arrival';
 import type { WidgetTarget } from '../model/widget-configuration';
@@ -79,7 +79,8 @@ export function FavoritesGrid({
   const cells = useMemo<Cell[]>(
     () => [
       ...ordered.map((target) => ({ id: target.id, target })),
-      { id: 'add' },
+      // 추가는 그룹 제목 옆 버튼이 맡고, 빈 그룹에서만 자리를 안내한다.
+      ...(ordered.length ? [] : [{ id: 'add' }]),
     ],
     [ordered],
   );
@@ -125,7 +126,7 @@ export function FavoritesGrid({
               </Sortable.Touchable>
             </Sortable.Handle>
             {editing && (
-              <View style={[s.remove, layout === 'cards' && s.removeCard]}>
+              <View style={s.remove}>
                 <IconButton
                   name={{ ios: 'trash.fill', android: 'delete' }}
                   label={`${item.target.title} 즐겨찾기 삭제`}
@@ -152,12 +153,10 @@ export function FavoritesGrid({
               onPressIn={() => addScale.set(withTiming(0.98, { duration: 200, reduceMotion: ReduceMotion.System }))}
               onPressOut={() => addScale.set(withSpring(1, { damping: 12, stiffness: 320, reduceMotion: ReduceMotion.System }))}
               onPress={editing ? onCancelEdit : onAdd}
-              style={({ pressed }) => [layout === 'cards' ? s.addCard : s.listRow, pressed && { backgroundColor: tone.pressed }, { opacity: editing ? 0.4 : 1 }]}
+              style={({ pressed }) => [s.addRow, pressed && { backgroundColor: tone.pressed }, { opacity: editing ? 0.4 : 1 }]}
             >
-              <IconBadge>
-                <SymbolView name={{ ios: 'plus', android: 'add' }} size={20} weight="semibold" tintColor={tone.accent} />
-              </IconBadge>
-              <Text style={[type.strong, { color: tone.accentText }]}>추가하기</Text>
+              <SymbolView name={{ ios: 'plus', android: 'add' }} size={20} weight="semibold" tintColor={tone.accent} />
+              <Text style={[type.strong, { color: tone.accentText }]}>버스·지하철 추가</Text>
             </Pressable>
             </Animated.View>
           </Sortable.Handle>
@@ -244,37 +243,35 @@ function Arrival({ item, layout, editing }: { item: WidgetTarget; layout: Layout
   const arrival = showLoading ? (
     <View pointerEvents="none" style={s.timeLoader}><ArrivalTimeIndicator /></View>
   ) : (
-    <>
+    <View style={s.time}>
+      {caption ? <Text style={type.body}>{caption}</Text> : null}
       <Text style={[known ? type.number : type.strong, { color: timeColor }]} numberOfLines={1}>{value}</Text>
-      {caption ? <Text style={type.body} numberOfLines={1}>{caption}</Text> : null}
-    </>
+    </View>
   );
-  const icon = (
-    <IconBadge color={tint(color)}>
+  const name = (
+    <View style={[s.name, layout === 'list' && { flex: 1 }]}>
       <TransportIcon transport={item.transport} size={24} tintColor={color} />
-    </IconBadge>
+      <Text style={[type.title, { flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
+    </View>
   );
   const label = `${title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : time}`;
   if (layout === 'cards') return (
     <View style={s.card} accessibilityLabel={label}>
-      {icon}
+      {name}
       <View>
-        <Text style={type.title} numberOfLines={1}>{title}</Text>
         <Text style={type.body} numberOfLines={1}>{place}</Text>
         <Text style={type.body} numberOfLines={1}>{heading}</Text>
       </View>
-      <View style={s.cardTime}>{arrival}</View>
+      {arrival}
     </View>
   );
   return (
     <View style={s.listRow} accessibilityLabel={label}>
-      {icon}
-      <View style={{ flex: 1 }}>
-        <Text style={type.title} numberOfLines={1}>{title}</Text>
-        <Text style={type.body} numberOfLines={2}>{place}</Text>
-        <Text style={type.body} numberOfLines={2}>{heading}</Text>
+      <View style={s.listTop}>
+        {name}
+        <View style={editing && { opacity: 0 }}>{arrival}</View>
       </View>
-      <View style={[s.listTime, editing && { opacity: 0 }]}>{arrival}</View>
+      <Text style={[type.body, editing && s.editingText]} numberOfLines={2}>{[place, heading].filter(Boolean).join(' · ')}</Text>
     </View>
   );
 }
@@ -284,18 +281,15 @@ function remainingTime(seconds: number) {
   return seconds <= 600 ? `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초` : `${Math.ceil(seconds / 60)}분`;
 }
 
-/** 노선 색은 유지하고 바탕만 옅게 쓴다. */
-function tint(color: string) {
-  return /^#[0-9a-f]{6}$/i.test(color) ? `${color}1F` : tone.accentWell;
-}
-
 const s = StyleSheet.create({
-  listRow: { minHeight: 80, flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.s, borderRadius: round.control },
-  listTime: { alignItems: 'flex-end' },
-  card: { minHeight: 240, padding: space.m, gap: space.m, borderRadius: round.control, backgroundColor: tone.well },
-  cardTime: { minHeight: 52 },
-  addCard: { minHeight: 240, gap: space.s, alignItems: 'center', justifyContent: 'center', borderRadius: round.control, backgroundColor: tone.well },
+  listRow: { padding: space.s, borderRadius: round.control },
+  listTop: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: space.s },
+  // 삭제 버튼이 덮는 폭만큼 글자를 비워 둔다.
+  editingText: { paddingRight: 56 },
+  name: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  time: { minHeight: 28, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
+  card: { padding: space.m, gap: space.s, borderRadius: round.control, backgroundColor: tone.well },
+  addRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: round.control, backgroundColor: tone.well },
   timeLoader: { height: 28, justifyContent: 'center' },
-  remove: { position: 'absolute', top: 24, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
-  removeCard: { top: space.m, right: space.m },
+  remove: { position: 'absolute', top: space.s, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
 });

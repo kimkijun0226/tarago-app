@@ -116,7 +116,7 @@ function SubwaySavedCard({
       todayControl={
         <AlertTodayControl transport="subway" alert={alert} kind={kind} busy={props.busy} editing={props.editing} onLongPress={props.onLongPress} />
       }
-      subtitle={subwayAlertSubtitle(presentation).replace(' · ', '\n')}
+      subtitle={subwayAlertSubtitle(presentation)}
       arrivals={<AlertArrivalTimes transport="subway" alert={alert} kind={kind} />}
     />
   );

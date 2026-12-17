@@ -24,6 +24,9 @@ export const type = StyleSheet.create({
 
 /** 회색 바탕 위 흰 카드, 카드 안의 옅은 회색 칸으로 깊이를 나타낸다. 테두리와 그림자는 쓰지 않는다. */
 export const tone = {
+  /** 위치 알림. 시간(파랑)과 한눈에 구분하는 데만 쓴다. */
+  place: '#0B7A54',
+  placeWell: '#E3F6ED',
   page: p.grey100,
   card: p.white,
   well: p.grey100,

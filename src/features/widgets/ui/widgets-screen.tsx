@@ -34,7 +34,7 @@ import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppHeader } from '@/shared/ui/app-header';
 import { round, space, tone, type } from '@/shared/ui/design';
-import { Button, palette, Result, SegmentedControl } from '@/shared/ui/tds';
+import { Button, IconButton, palette, Result, SegmentedControl } from '@/shared/ui/tds';
 import { useWidgetSelection, type FavoriteGroup } from '../model/widget-selection';
 import { openWidgetTarget } from '../model/open-widget-target';
 import type { WidgetTarget } from '../model/widget-configuration';
@@ -195,9 +195,18 @@ export function WidgetsScreen() {
           <Animated.View key={group.id} layout={LinearTransition.duration(280)} style={s.group}>
             <View style={s.groupHeader}>
               <Text accessibilityRole="header" numberOfLines={1} style={[type.title, s.groupTitle]}>{group.title}</Text>
+              {!editingItems && (
+                <IconButton
+                  name={{ ios: 'plus', android: 'add' }}
+                  label={`${group.title}에 즐겨찾기 추가`}
+                  color={tone.accent}
+                  size={20}
+                  disabled={disabled}
+                  onPress={() => add(group)}
+                />
+              )}
               <Pressable
                 disabled={disabled}
-                hitSlop={8}
                 onPress={(event) => {
                   if (editingItems) {
                     setEditingItems(false);
@@ -361,7 +370,7 @@ const s = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },
   // 카드 24 - 안쪽 여백 8 = 행 16. 안팎의 모서리 중심이 일치한다.
   group: { padding: space.s, borderRadius: round.card, backgroundColor: tone.card },
-  groupHeader: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingLeft: space.s },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.s },
   groupTitle: { flex: 1 },
   menu: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   error: { ...type.body, color: tone.danger },

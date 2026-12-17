@@ -165,33 +165,25 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
       }
     }
   }
-  const vehicle = props.transport === 'bus' ? '버스' : '열차';
-  const ended = times[0] === '운행 종료';
   const pending = !times[0] && (refreshing || query.isFetching);
-  if (ended) return <Text style={type.strong}>오늘 운행이 끝났어요</Text>;
+  if (times[0] === '운행 종료') return <Text style={type.strong}>오늘 운행이 끝났어요</Text>;
+  if (pending) return <View style={s.pending}><ArrivalTimeIndicator /></View>;
+  const first = times[0] && times[0] !== '—' ? times[0] : undefined;
+  const next = times[1] && times[1] !== '—' ? times[1] : undefined;
+  const live = first && /분|초|곧/.test(first) && !/예상|배차|약/.test(first);
   return (
-    <View style={s.rows}>
-      {(times.length > 1 ? [0, 1] : [0]).map((index) => {
-        const time = times[index] && times[index] !== '—' ? times[index] : undefined;
-        const live = time && /분|초|곧/.test(time) && !/예상|배차|약/.test(time);
-        return (
-          <View key={index} style={s.row}>
-            <Text numberOfLines={2} style={[type.body, s.label]}>
-              {[`${index ? '다음' : '이번'} ${vehicle}`, notes[index]].filter(Boolean).join(' · ')}
-            </Text>
-            {pending ? (
-              <View style={s.pending}><ArrivalTimeIndicator alignRight /></View>
-            ) : (
-              <Text
-                numberOfLines={1}
-                style={[index ? type.strong : type.number, s.time, live && !index && { color: /곧/.test(time) ? tone.danger : tone.accent }]}
-              >
-                {time ?? '정보 없음'}
-              </Text>
-            )}
-          </View>
-        );
-      })}
+    <View style={s.row}>
+      <Text style={[first ? type.number : type.strong, s.time, live && { color: /곧/.test(first) ? tone.danger : tone.accent }]}>
+        {first ?? '도착 정보 없음'}
+      </Text>
+      {notes[0] ? <Text style={type.body}>{notes[0]}</Text> : null}
+      {next ? (
+        <Text style={[type.body, s.next]}>
+          다음 <Text style={[type.strong, s.time]}>{next}</Text>
+          {/* 버스는 시간만으로 충분하지만 열차는 행선지가 달라질 수 있다. */}
+          {props.transport === 'subway' && notes[1] ? ` ${notes[1]}` : ''}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -244,9 +236,8 @@ export function AlertTodayControl(props: Props & { busy: boolean; editing?: bool
 }
 
 const s = StyleSheet.create({
-  rows: { gap: space.s },
-  row: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: space.s },
-  label: { flex: 1 },
-  time: { flexShrink: 0, color: palette.grey800, fontVariant: ['tabular-nums'] },
-  pending: { height: 28, justifyContent: 'center' },
+  row: { minHeight: 28, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
+  time: { color: palette.grey800, fontVariant: ['tabular-nums'] },
+  next: { marginLeft: 'auto' },
+  pending: { height: 28, justifyContent: 'center', alignItems: 'flex-start' },
 });

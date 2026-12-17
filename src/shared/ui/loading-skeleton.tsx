@@ -43,14 +43,13 @@ export function ListSkeleton({
           {variant === 'alert' ? (
             <>
               <View style={s.inline}>
-                <SkeletonBlock width={48} height={48} />
                 <View style={s.copy}>
-                  <SkeletonBlock width="72%" height={20} />
-                  <SkeletonBlock width="54%" height={16} />
+                  <SkeletonBlock width="56%" height={24} />
                 </View>
                 <SkeletonBlock width={48} height={32} />
               </View>
-              <SkeletonBlock width="100%" height={96} />
+              <SkeletonBlock width="72%" height={16} />
+              <SkeletonBlock width="40%" height={24} />
               <SkeletonBlock width="64%" height={16} />
             </>
           ) : variant === 'arrival' ? (
