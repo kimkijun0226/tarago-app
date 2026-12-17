@@ -13,20 +13,18 @@ export const round = { card: 24, control: 16, inner: 8 } as const;
 
 const font = { includeFontPadding: false } as const;
 
-/** 설명 16을 기준으로 16 → 20 → 28 세 단계만 사용하고 위계는 굵기와 색으로 만든다. */
+/** 설명 16을 기준으로 16 → 20 → 28을 쓰고, 남은 시간만 24로 따로 키운다. */
 export const type = StyleSheet.create({
   display: { ...font, fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.6, color: p.grey900 },
   title: { ...font, fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3, color: p.grey900 },
   strong: { ...font, fontSize: 16, lineHeight: 24, fontWeight: '600', color: p.grey800 },
   body: { ...font, fontSize: 16, lineHeight: 24, fontWeight: '400', color: p.grey700 },
+  time: { ...font, fontSize: 24, lineHeight: 32, fontWeight: '700', letterSpacing: -0.4, color: p.grey900, fontVariant: ['tabular-nums'] },
   number: { ...font, fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3, color: p.grey900, fontVariant: ['tabular-nums'] },
 });
 
 /** 회색 바탕 위 흰 카드, 카드 안의 옅은 회색 칸으로 깊이를 나타낸다. 테두리와 그림자는 쓰지 않는다. */
 export const tone = {
-  /** 위치 알림. 시간(파랑)과 한눈에 구분하는 데만 쓴다. */
-  place: '#0B7A54',
-  placeWell: '#E3F6ED',
   page: p.grey100,
   card: p.white,
   well: p.grey100,

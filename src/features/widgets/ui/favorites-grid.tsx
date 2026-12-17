@@ -7,8 +7,11 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { round, space, tone, type } from '@/shared/ui/design';
-import { IconButton, palette } from '@/shared/ui/tds';
-import { RouteBadge } from '@/shared/ui/route-badge';
+import { IconButton } from '@/shared/ui/tds';
+import { ArrivalTimes, nextLabel, splitArrivalTime } from '@/shared/ui/arrival-times';
+import { RouteIcon } from '@/shared/ui/route-icon';
+import { TransportIcon } from '@/shared/ui/transport-icon';
+import { Image } from 'expo-image';
 import { useWidgetArrival } from '../model/use-widget-arrival';
 import type { WidgetTarget } from '../model/widget-configuration';
 
@@ -221,70 +224,90 @@ export function FavoritesGrid({
     </View>
   );
 }
-/** 저장한 노선 하나의 이름·장소·방면과 남은 시간. 시간은 지도와 같은 분·초 형식으로 쓴다. */
+/** 저장한 노선 하나. 시간을 가장 크게, 노선 색은 아이콘과 원에만 쓴다. */
 function Arrival({ item, layout, editing }: { item: WidgetTarget; layout: Layout; editing: boolean }) {
-  const { direction, time, color, remainingSeconds, loading } = useWidgetArrival(item);
+  const { direction, time, color, remainingSeconds, loading, next } = useWidgetArrival(item);
   const refreshing = useArrivalTimeRefreshing();
   const showLoading = (loading || refreshing) && remainingSeconds === null &&
     (time === '—' || /오류|갱신/.test(time));
-  const firstDeparture = time.startsWith('첫차 출발 전') ? time.match(/\b\d{2}:\d{2}\b/)?.[0] : undefined;
-  // 분 단위로만 아는 버스는 지도와 같이 초를 붙이지 않는다.
-  const roughBus = item.transport === 'bus' && /예상|약/.test(time);
-  const value = remainingSeconds !== null ? remainingTime(remainingSeconds, roughBus) :
-    firstDeparture ?? (time === '—' ? '정보 없음' : /오류|갱신/.test(time) ? '갱신 지연' : time.split('\n')[0]);
-  const caption = remainingSeconds === null ? (firstDeparture ? '첫차' : '') :
-    time.includes('배차') ? '배차 예상' : /예상|약/.test(time) ? '예상' : '';
+  const rough = item.transport === 'bus';
+  const first = arrivalText(time, remainingSeconds, rough);
+  const second = arrivalText(next.time, next.remainingSeconds, rough);
   const goal = direction.split(' · ').at(-1)?.trim() ?? direction;
-  const heading = !goal || /(행|방면|방향|선|순환)$/.test(goal) ? goal : `${goal} 방면`;
+  const bound = !goal || /(행|방면|방향|선|순환)$/.test(goal) ? goal : `${goal} 방면`;
+  const heading = item.transport === 'subway' && item.expressOnly ? `급행 · ${bound}` : bound;
   const place = item.transport === 'subway' ? `${item.stationName.replace(/역$/, '')}역` : item.stationName;
-  const imminent = remainingSeconds === null ? /^곧|^(도착|진입)/.test(value) : remainingSeconds <= 60;
-  const known = remainingSeconds !== null || Boolean(firstDeparture) || imminent;
-  const timeColor = !known ? palette.grey500 : caption ? palette.grey800 :
-    imminent ? tone.danger : tone.accent;
-  const arrival = showLoading ? (
-    <View pointerEvents="none" style={s.timeLoader}><ArrivalTimeIndicator /></View>
-  ) : (
-    <View style={[s.time, layout === 'list' && { alignItems: 'flex-end' }]}>
-      {caption ? <Text style={type.body}>{caption}</Text> : null}
-      <Text style={[known ? type.number : type.strong, { color: timeColor }]} numberOfLines={1}>{value}</Text>
-    </View>
-  );
-  const badge = <RouteBadge transport={item.transport} name={item.title.replace(/번$/, '')} color={color} />;
-  const bound = item.transport === 'subway' && item.expressOnly ? `급행 · ${heading}` : heading;
-  const label = `${item.title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : time}`;
-  if (layout === 'cards') return (
-    <View style={s.card} accessibilityLabel={label}>
-      {badge}
-      <View>
-        <Text style={type.strong} numberOfLines={1}>{place}</Text>
-        <Text style={type.body} numberOfLines={1}>{bound}</Text>
+  const name = item.title.replace(/번$/, '');
+  const label = `${item.title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : `${time}, ${nextLabel(second)}`}`;
+  if (layout === 'cards') {
+    const { lead, value } = splitArrivalTime(first ?? '정보 없음');
+    // 원 안에서는 예전처럼 3:54로 써서 숫자를 크게 보여준다.
+    const inside = remainingSeconds !== null && remainingSeconds > 60 && /초/.test(value)
+      ? `${Math.floor(remainingSeconds / 60)}:${String(Math.floor(remainingSeconds % 60)).padStart(2, '0')}` : value;
+    return (
+      <View style={s.card} accessibilityLabel={label}>
+        <View style={s.ring}>
+          <Image source={{ uri: ringImage(color, remainingSeconds) }} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="memory" accessible={false} />
+          <TransportIcon transport={item.transport} size={20} tintColor={color} />
+          {showLoading ? <View style={s.ringLoading}><ArrivalTimeIndicator /></View> : (
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[first ? type.time : type.strong, s.ringTime, /^(곧|진입|도착)/.test(value) && { color: tone.danger }]}>{inside}</Text>
+          )}
+          {!showLoading && lead ? <Text style={type.body}>{lead}</Text> : null}
+        </View>
+        <Text style={[type.body, s.center]} numberOfLines={1}>{showLoading || first === '운행 종료' ? ' ' : nextLabel(second)}</Text>
+        <View style={s.cardText}>
+          <Text style={[type.title, s.center]} numberOfLines={1}>{name}</Text>
+          <Text style={[type.strong, s.center]} numberOfLines={1}>{place}</Text>
+          <Text style={[type.body, s.center]} numberOfLines={1}>{heading}</Text>
+        </View>
       </View>
-      {arrival}
-    </View>
-  );
+    );
+  }
   return (
     <View style={s.listRow} accessibilityLabel={label}>
-      {badge}
+      <RouteIcon transport={item.transport} color={color} />
       <View style={{ flex: 1 }}>
-        <Text style={type.strong} numberOfLines={1}>{place}</Text>
-        <Text style={type.body} numberOfLines={1}>{bound}</Text>
+        <Text style={type.title} numberOfLines={1}>{name} <Text style={type.strong}>{place}</Text></Text>
+        <Text style={type.body} numberOfLines={1}>{heading}</Text>
       </View>
-      <View style={[s.listTime, editing && { opacity: 0 }]}>{arrival}</View>
+      <View style={editing && { opacity: 0 }}>
+        <ArrivalTimes first={first} next={second} loading={showLoading} />
+      </View>
     </View>
   );
 }
 
-function remainingTime(seconds: number, rough = false) {
-  if (seconds <= 60) return '곧 도착';
-  return seconds <= 600 && !rough ? `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초` : `${Math.ceil(seconds / 60)}분`;
+/** 지도와 같은 문구로 바꾼다. 분 단위로만 아는 버스에는 초를 붙이지 않는다. */
+function arrivalText(time: string, seconds: number | null, bus: boolean) {
+  if (time === '—') return undefined;
+  if (seconds === null) {
+    if (time.startsWith('첫차 출발 전')) return `첫차 ${time.match(/\b\d{2}:\d{2}\b/)?.[0] ?? ''}`.trim();
+    return /오류|갱신/.test(time) ? '갱신 지연' : time.split('\n')[0];
+  }
+  const lead = /예상/.test(time) ? '예상 ' : /약/.test(time) ? '약 ' : '';
+  if (seconds <= 60) return `${lead}곧 도착`;
+  return lead && bus || seconds > 600
+    ? `${lead}${Math.ceil(seconds / 60)}분`
+    : `${lead}${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초`;
+}
+
+/** 5분 이하부터 노선 색 원이 줄어들어 얼마나 가까운지 보여준다. */
+function ringImage(color: string, seconds: number | null) {
+  const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : '#2869DB';
+  const progress = seconds === null ? 0 : Math.min(1, Math.ceil(seconds / 60) / 5);
+  const length = 2 * Math.PI * 46;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><g fill="none" stroke="${tint}" stroke-width="5" stroke-linecap="round" transform="rotate(-90 50 50)"><circle cx="50" cy="50" r="46" opacity="0.16"/>${progress > 0 ? `<circle cx="50" cy="50" r="46" stroke-dasharray="${length * progress} ${length}"/>` : ''}</g></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
 const s = StyleSheet.create({
-  listRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.s, borderRadius: round.control },
-  listTime: { alignItems: 'flex-end' },
-  time: { minHeight: 28 },
-  card: { padding: space.m, gap: space.s, borderRadius: round.control, backgroundColor: tone.well },
+  listRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.s, borderRadius: round.control },
+  card: { paddingVertical: space.m, paddingHorizontal: space.s, gap: space.s, alignItems: 'center' },
+  cardText: { alignSelf: 'stretch' },
+  ring: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center' },
+  ringTime: { maxWidth: 88, textAlign: 'center' },
+  ringLoading: { height: 32, justifyContent: 'center' },
+  center: { textAlign: 'center', fontVariant: ['tabular-nums'] },
   addRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: round.control, backgroundColor: tone.well },
-  timeLoader: { height: 28, justifyContent: 'center' },
   remove: { position: 'absolute', top: space.s, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
 });

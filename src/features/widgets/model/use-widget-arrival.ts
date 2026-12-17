@@ -45,16 +45,13 @@ export function useWidgetArrival(item: WidgetTarget) {
     'today',
     focused && needsSchedule,
   );
-  const result = buildFavoriteArrival(
-    item,
-    bus,
-    subway,
-    now,
-    line,
-    needsSchedule ? timetable.data : undefined,
-  );
+  const build = (order: 0 | 1) =>
+    buildFavoriteArrival(item, bus, subway, now, line, needsSchedule ? timetable.data : undefined, order);
+  const result = build(0);
+  const { time, remainingSeconds } = build(1);
   return {
     ...result,
+    next: { time, remainingSeconds },
     loading: result.loading || (needsSchedule && timetable.isPending && focused),
   };
 }

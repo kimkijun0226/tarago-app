@@ -56,7 +56,7 @@ export function getFavoriteLiveTrains(
   ));
 }
 
-/** 즐겨찾기 화면의 도착 예정 시각과 운행 상태를 공통 Query 결과로 계산한다. */
+/** 즐겨찾기 화면의 도착 예정 시각과 운행 상태를 공통 Query 결과로 계산한다. order 1은 다음 차다. */
 export function buildFavoriteArrival(
   item: WidgetTarget,
   bus: ArrivalQuery<BusArrival[]>,
@@ -64,6 +64,7 @@ export function buildFavoriteArrival(
   now: number,
   line?: Pick<SubwayStationLine, 'lineId' | 'stationNumber'>,
   timetable?: SubwayTimetable,
+  order: 0 | 1 = 0,
 ) {
   const query = item.transport === 'bus' ? bus : subway;
   // 저장 당시 서버 색보다 지도·알림과 같은 호선 색을 우선한다.
@@ -87,7 +88,7 @@ export function buildFavoriteArrival(
           (item.stationSeq === undefined || arrival.stationSeq === item.stationSeq),
       )
       .sort((a, b) => (a.etaSeconds ?? Infinity) - (b.etaSeconds ?? Infinity));
-    const first = arrivals[0];
+    const first = arrivals[order];
     if (first) {
       realtimeError = first.realtimeError ?? false;
       color = getBusRouteBadge(first.routeType)?.color ?? color;
@@ -151,7 +152,7 @@ export function buildFavoriteArrival(
             ),
           )
         : [];
-    const first = getUpcomingTrains(preferredSubwayArrivals(trains, fallback))[0];
+    const first = getUpcomingTrains(preferredSubwayArrivals(trains, fallback))[order];
     if (!first && timetable && !timetable.stale) {
       const matching = normalized.scheduled
         .filter((entry) => selectedDirection === 'all' || entry.direction === selectedDirection)

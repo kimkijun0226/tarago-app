@@ -1,6 +1,6 @@
-import { ArrivalTimeIndicator, useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
-import { space, tone, type } from '@/shared/ui/design';
-import { palette } from '@/shared/ui/tds';
+import { ArrivalTimes } from '@/shared/ui/arrival-times';
+import { useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
+import { space, type } from '@/shared/ui/design';
 import { useAppStore } from '@/shared/model/app-store';
 import { AlertTodayChoice } from './alert-today-choice';
 import { useMinute } from '../model/use-minute';
@@ -29,7 +29,7 @@ type Props = (
   { transport: 'bus'; alert: BusAlert } | { transport: 'subway'; alert: SubwayAlert }
 ) & { kind: 'time' | 'location' };
 
-/** 접힌 카드에는 첫차 시간만, 펼친 카드(detail)에는 위치와 다음 차를 보여준다. */
+/** 접힌 카드에는 이번 차와 다음 차의 시간을, 펼친 카드(detail)에는 각 차의 위치나 행선지를 보여준다. */
 export function AlertArrivalTimes(props: Props & { detail?: boolean }) {
   const { alert } = props;
   return <ActiveAlertArrivalTimes {...props} active={alert.enabled} />;
@@ -168,32 +168,18 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean; detail?: bool
     }
   }
   const pending = !times[0] && (refreshing || query.isFetching);
-  const ended = times[0] === '운행 종료';
-  const first = times[0] && times[0] !== '—' ? times[0] : undefined;
-  const next = !ended && times[1] && times[1] !== '—' ? times[1] : undefined;
+  const [first, next] = times.map((time) => (time === '—' ? undefined : time));
   if (props.detail) {
     const vehicle = props.transport === 'bus' ? '버스' : '열차';
     return (
       <>
-        {notes[0] ? <AlertDetail label={`이번 ${vehicle}`}>{notes[0]}</AlertDetail> : null}
-        {next ? (
-          <AlertDetail label={`다음 ${vehicle}`}>
-            {[next, props.transport === 'subway' && notes[1]].filter(Boolean).join(' · ')}
-          </AlertDetail>
-        ) : null}
+        {notes.slice(0, times.length).map((note, index) => note ? (
+          <AlertDetail key={index} label={`${index ? '다음' : '이번'} ${vehicle}`}>{note}</AlertDetail>
+        ) : null)}
       </>
     );
   }
-  if (pending) return <View style={s.pending}><ArrivalTimeIndicator alignRight /></View>;
-  const live = first && /분|초|곧/.test(first) && !/예상|배차|약/.test(first);
-  return (
-    <Text
-      numberOfLines={1}
-      style={[first && !ended ? type.number : type.strong, s.time, live && { color: /곧/.test(first) ? tone.danger : tone.accent }]}
-    >
-      {first ?? '정보 없음'}
-    </Text>
-  );
+  return <ArrivalTimes first={first} next={next} loading={pending} />;
 }
 
 /** 펼친 알림 카드의 한 줄. */
@@ -242,8 +228,6 @@ export function AlertTodayControl(props: Props & { busy: boolean; editing?: bool
 }
 
 const s = StyleSheet.create({
-  time: { color: palette.grey700, fontVariant: ['tabular-nums'] },
-  pending: { height: 28, justifyContent: 'center' },
   detail: { flexDirection: 'row', justifyContent: 'space-between', gap: space.m },
   detailValue: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

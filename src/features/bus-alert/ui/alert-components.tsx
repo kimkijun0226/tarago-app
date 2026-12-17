@@ -11,7 +11,7 @@ import { Button, IconButton, palette, Switch } from '@/shared/ui/tds';
 import { useRecoveryStore } from '@/shared/model/recovery-store';
 import Sortable from 'react-native-sortables';
 import { AlertSetupPreview } from './alert-setup-preview';
-import { RouteBadge } from '@/shared/ui/route-badge';
+import { RouteIcon } from '@/shared/ui/route-icon';
 import { AlertDetail } from './alert-arrival-times';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ensureProximityPermission } from '../model/alert-runtime';
@@ -259,24 +259,20 @@ export function AlertNotice({
 const MODE_LABEL = { time: '예약', location: '위치', both: '예약 및 위치' } as const;
 
 /** 알림을 받는 기준을 색·아이콘·글자로 함께 알려 색을 구분하기 어려워도 읽을 수 있게 한다. */
-function KindTag({ kind, enabled, short }: { kind: 'time' | 'location'; enabled: boolean; short: boolean }) {
-  const place = kind === 'location';
-  const color = !enabled ? palette.grey600 : place ? tone.place : tone.accentText;
+/** 시간 알림은 시계, 위치 알림은 화살표. 종류는 읽는 사람에게 작은 아이콘이면 충분하다. */
+function KindIcon({ kind }: { kind: 'time' | 'location' }) {
   return (
-    <View style={[s.kindTag, short && s.kindTagShort, { backgroundColor: !enabled ? tone.well : place ? tone.placeWell : tone.accentWell }]}>
-      <SymbolView
-        name={place ? { ios: 'location.fill', android: 'near_me' } : { ios: 'clock.fill', android: 'schedule' }}
-        size={16}
-        tintColor={color}
-      />
-      {short ? null : <Text style={[type.strong, { color }]}>{MODE_LABEL[kind]}</Text>}
-    </View>
+    <SymbolView
+      name={kind === 'location' ? { ios: 'location.fill', android: 'near_me' } : { ios: 'clock.fill', android: 'schedule' }}
+      size={16}
+      tintColor={palette.grey500}
+    />
   );
 }
 
 /**
- * 버스·지하철 목록이 공유하는 카드. 접힌 상태에는 노선·장소·남은 시간·알림 종류만 두고,
- * 가끔 쓰는 다음 차·조건·끄기·수정은 눌렀을 때 펼친다. 저장과 삭제는 각 도메인 훅이 수행한다.
+ * 버스·지하철 목록이 공유하는 카드. 접힌 상태에는 노선·장소·방면과 두 차의 시간만 두고,
+ * 가끔 쓰는 조건·끄기·수정은 눌렀을 때 펼친다. 저장과 삭제는 각 도메인 훅이 수행한다.
  */
 export function SavedAlertCard({
   editing = false,
@@ -338,26 +334,20 @@ export function SavedAlertCard({
               style={s.savedSummary}
             >
               <View style={s.savedLine}>
-                <RouteBadge transport={transport} name={routeName} color={color} muted={!enabled} />
-                <Text numberOfLines={1} style={[type.strong, s.savedPlace, !enabled && s.off]}>{place}</Text>
+                <RouteIcon transport={transport} color={color} muted={!enabled} />
+                <View style={s.savedPlace}>
+                  <Text numberOfLines={1} style={[type.title, !enabled && s.off]}>
+                    {routeName} <Text style={[type.strong, !enabled && s.off]}>{place}</Text>
+                  </Text>
+                  <View style={s.savedCaption}>
+                    {conditions.map(({ kind }) => <KindIcon key={kind} kind={kind} />)}
+                    <Text numberOfLines={1} style={[type.body, { flexShrink: 1 }, !enabled && s.off]}>
+                      {enabled && pausedToday ? '오늘은 쉬어요' : heading}
+                    </Text>
+                  </View>
+                </View>
                 <View style={editing && s.hidden}>
                   {enabled ? arrivalTime : <Text style={[type.strong, s.off]}>꺼짐</Text>}
-                </View>
-              </View>
-              <View style={s.savedLine}>
-                <View style={s.kindTags}>
-                  {conditions.map(({ kind }) => <KindTag key={kind} kind={kind} enabled={enabled} short={conditions.length > 1} />)}
-                </View>
-                <Text numberOfLines={1} style={[type.body, s.savedPlace]}>
-                  {enabled && pausedToday ? '오늘은 쉬어요' : heading}
-                </Text>
-                <View style={editing && s.hidden}>
-                  <SymbolView
-                    name={open ? { ios: 'chevron.up', android: 'expand_less' } : { ios: 'chevron.down', android: 'expand_more' }}
-                    size={16}
-                    weight="semibold"
-                    tintColor={palette.grey500}
-                  />
                 </View>
               </View>
               {notice ? <Text style={[type.body, { color: tone.danger }]}>{notice}</Text> : null}
@@ -449,15 +439,12 @@ const s = StyleSheet.create({
   weekdaySelectedText: { color: tone.onAccent },
   savedCard: { borderRadius: round.card, backgroundColor: tone.card },
   savedSummary: { padding: space.m, gap: space.s },
-  savedLine: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: space.s },
+  savedLine: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.s },
   savedPlace: { flex: 1 },
   savedDetails: { paddingHorizontal: space.m, paddingBottom: space.m, gap: space.s },
   savedSwitch: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   savedAction: { flex: 1, minHeight: 48 },
-  // 노선 이름표와 같은 폭을 써서 장소와 방면의 시작선을 맞춘다.
-  kindTags: { width: 80, flexDirection: 'row', gap: space.s },
-  kindTag: { flex: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: round.inner },
-  kindTagShort: { minWidth: 32 },
+  savedCaption: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   hidden: { opacity: 0 },
   off: { color: palette.grey500 },
   remove: { position: 'absolute', top: space.m, right: space.m, zIndex: 2, borderRadius: round.control, backgroundColor: tone.dangerWell },

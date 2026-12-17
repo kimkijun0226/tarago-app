@@ -42,15 +42,14 @@ export function ListSkeleton({
         >
           {variant === 'alert' ? (
             <>
-              {[80, 64].map((end) => (
-                <View key={end} style={s.inline}>
-                  <SkeletonBlock width={80} height={32} />
-                  <View style={s.copy}>
-                    <SkeletonBlock width="72%" height={16} />
-                  </View>
-                  <SkeletonBlock width={end} height={16} />
+              <View style={[s.inline, { minHeight: 56 }]}>
+                <SkeletonBlock width={48} height={48} />
+                <View style={[s.copy, { gap: 8 }]}>
+                  <SkeletonBlock width="72%" height={20} />
+                  <SkeletonBlock width="56%" height={16} />
                 </View>
-              ))}
+                <SkeletonBlock width={80} height={24} />
+              </View>
             </>
           ) : variant === 'arrival' ? (
             <>
