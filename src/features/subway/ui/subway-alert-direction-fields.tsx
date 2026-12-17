@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SubwayDestinationPicker } from './subway-destination-picker';
 import { useSubwayStation, useSubwayTimetable } from '../model/use-subway-station';
@@ -18,12 +18,10 @@ export function SubwayAlertDirectionFields({
   disabled: boolean;
 }) {
   const station = useSubwayStation(draft.stationName);
-  const [openedAt] = useState(Date.now);
-  const day = new Date(openedAt + 6 * 3_600_000).getUTCDay();
   const timetable = useSubwayTimetable(
     draft.stationName,
     draft.lineId,
-    day === 0 ? 'holiday' : day === 6 ? 'saturday' : 'weekday',
+    'today',
   );
   const line = station.data?.lines.find((item) => item.lineId === draft.lineId);
   const live = useSubwayArrivals(draft.stationName);

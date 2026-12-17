@@ -12,6 +12,7 @@ import { usePushStatus } from '@/features/bus-alert/model/use-alerts';
 import { resolveAlertKind, type AlertKind } from '@/features/bus-alert/model/alert-form';
 import { useSubwayAlerts, useSubwayAlertMutations } from './use-subway-alerts';
 import type { SubwayStationDetail, SubwayTimetable } from '../api/get-subway-station';
+import { subwayTimetableKey } from './use-subway-station';
 import type { SubwayArrivals } from '../api/get-subway-arrivals';
 import { subwayDirectionPresentation } from './subway-direction';
 import { buildSubwayAlertInput } from './subway-alert-form';
@@ -81,14 +82,9 @@ export function useSubwayAlertScreen(
         'station',
       ]);
       const live = client.getQueryData<SubwayArrivals>(['subway', input.stationName, 'arrivals']);
-      const day = new Date(Date.now() + 9 * 3600_000 - 3 * 3600_000).getUTCDay();
-      const timetable = client.getQueryData<SubwayTimetable>([
-        'subway',
-        input.stationName,
-        input.lineId,
-        'timetable',
-        day === 6 ? 'saturday' : day === 0 ? 'holiday' : 'weekday',
-      ]);
+      const timetable = client.getQueryData<SubwayTimetable>(
+        subwayTimetableKey(input.stationName, input.lineId, 'today'),
+      );
       const line = station?.lines.find((l) => l.lineId === input.lineId) ?? {
         lineId: input.lineId,
         previousStation: null,

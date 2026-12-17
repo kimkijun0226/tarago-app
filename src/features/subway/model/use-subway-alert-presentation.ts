@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useSubwayArrivals } from './use-subway-arrivals';
 import { useSubwayStation, useSubwayTimetable } from './use-subway-station';
 import { subwayDirectionPresentation } from './subway-direction';
@@ -11,12 +10,10 @@ export function useSubwayAlertPresentation(alert: SubwayAlertInput) {
     (!alert.nextStationName || (!alert.destination && !alert.destinationNames?.length));
   const station = useSubwayStation(missing ? alert.stationName : '');
   const live = useSubwayArrivals(missing ? alert.stationName : '');
-  const [openedAt] = useState(Date.now);
-  const weekday = new Date(openedAt + 9 * 3600_000 - 3 * 3600_000).getUTCDay();
   const timetable = useSubwayTimetable(
     alert.stationName,
     alert.lineId,
-    weekday === 6 ? 'saturday' : weekday === 0 ? 'holiday' : 'weekday',
+    'today',
     missing,
   );
   const line = station.data?.lines.find((l) => l.lineId === alert.lineId);

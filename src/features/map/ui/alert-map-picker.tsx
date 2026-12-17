@@ -64,19 +64,14 @@ export function AlertMapPicker({
     Pick<SubwayAlertInput, 'direction' | 'destinations' | 'nextStationName' | 'destinationNames'>
   >({ direction: selection?.resume?.direction ?? '' });
   const [snap, setSnap] = useState<MapSheetSnap>('half');
-  const [openedAt] = useState(() => Date.now());
   const lines = station.data?.lines ?? [];
   const line =
     lines.find((item) => item.lineName === normalizeSubwayLineName(initialLineName ?? '')) ??
     (!initialLineName && lines.length === 1 ? lines[0] : undefined);
-  const weekday = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Seoul',
-    weekday: 'short',
-  }).format(openedAt - 3 * 3_600_000);
   const timetable = useSubwayTimetable(
     stationName ?? '',
     line?.lineId ?? '',
-    weekday === 'Sat' ? 'saturday' : weekday === 'Sun' ? 'holiday' : 'weekday',
+    'today',
     !isWidget,
   );
   const options = subwayAlertOptions(

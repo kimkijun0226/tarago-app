@@ -86,6 +86,7 @@ export async function getSubwayStation(
  * @param lineId 서버 노선 식별자.
  * @param dayType 평일·토요일·휴일 구분.
  * @param signal Query의 요청 취소 신호.
+ * @param today 공휴일을 반영한 오늘의 시간표를 서버가 고르게 한다.
  * @returns 방면별 열차와 첫차·막차.
  */
 export async function getSubwayTimetable(
@@ -93,10 +94,12 @@ export async function getSubwayTimetable(
   lineId: string,
   dayType: SubwayDayType,
   signal?: AbortSignal,
+  today = false,
 ): Promise<SubwayTimetable> {
   /** HTTP 응답 래퍼에서 화면에 전달할 서버 본문만 꺼낸다. */
   const { data } = await apiClient.get<SubwayTimetable>('/subway/timetable', {
-    params: { stationName, lineId, dayType },
+    // today를 모르는 이전 서버는 함께 보낸 요일 구분을 사용한다.
+    params: { stationName, lineId, dayType, today: today ? 1 : undefined },
     signal,
     // 최초 조회는 기존 운영사와 통합 시간표의 순차 보완 시간을 허용한다.
     timeout: 20_000,

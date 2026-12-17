@@ -28,12 +28,10 @@ export function WidgetDirectionScreen() {
   const station = useSubwayStation(stationName);
   const line = station.data?.lines.find((item) => item.lineId === lineId);
   const live = useSubwayArrivals(stationName);
-  const [openedAt] = useState(Date.now);
-  const day = new Date(openedAt + 6 * 3600_000).getUTCDay();
   const timetable = useSubwayTimetable(
     stationName,
     lineId,
-    day === 6 ? 'saturday' : day === 0 ? 'holiday' : 'weekday',
+    'today',
   );
   const options = subwayAlertOptions(line, live.data?.arrivals ?? [], timetable.data?.directions);
   const [direction, setDirection] = useState<Direction>({ direction: '' });

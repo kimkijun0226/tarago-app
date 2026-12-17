@@ -23,23 +23,50 @@ export function useSubwayStation(stationName: string) {
   });
 }
 
+/** 새벽 3시에 바뀌는 영업일의 날짜와 요일 구분. 공휴일은 서버가 판정한다. */
+function subwayServiceDay(now = Date.now()) {
+  const date = new Date(now + 6 * 3_600_000);
+  const day = date.getUTCDay();
+  const dayType: SubwayDayType = day === 0 ? 'holiday' : day === 6 ? 'saturday' : 'weekday';
+  return { date: date.toISOString().slice(0, 10), dayType };
+}
+
+/** 'today'는 날짜까지 포함해 영업일이 바뀌면 새로 조회한다. */
+export function subwayTimetableKey(
+  stationName: string,
+  lineId: string,
+  dayType: SubwayDayType | 'today',
+) {
+  return [
+    'subway', stationName, lineId, 'timetable',
+    dayType === 'today' ? `today:${subwayServiceDay().date}` : dayType,
+  ];
+}
+
 /**
  * 선택한 영업일의 시간표를 조회하고 한 시간 동안 재사용한다.
  * @param stationName 역 이름.
  * @param lineId 빈 노선 ID이면 요청하지 않는다.
- * @param dayType 시간표의 영업일 유형.
+ * @param dayType 시간표의 영업일 유형. 'today'는 공휴일을 반영한 오늘의 시간표다.
  * @param enabled 모달이 닫혀 있을 때 요청을 막는 선택적 조건.
  * @returns 시간표 Query 결과.
  */
 export function useSubwayTimetable(
   stationName: string,
   lineId: string,
-  dayType: SubwayDayType,
+  dayType: SubwayDayType | 'today',
   enabled = true,
 ) {
   return useQuery({
-    queryKey: ['subway', stationName, lineId, 'timetable', dayType],
-    queryFn: ({ signal }) => getSubwayTimetable(stationName, lineId, dayType, signal),
+    queryKey: subwayTimetableKey(stationName, lineId, dayType),
+    queryFn: ({ signal }) =>
+      getSubwayTimetable(
+        stationName,
+        lineId,
+        dayType === 'today' ? subwayServiceDay().dayType : dayType,
+        signal,
+        dayType === 'today',
+      ),
     enabled: enabled && Boolean(stationName) && Boolean(lineId),
     staleTime: 3_600_000,
   });
