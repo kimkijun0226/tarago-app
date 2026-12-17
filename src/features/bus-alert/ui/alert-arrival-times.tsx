@@ -3,11 +3,12 @@ import { space, tone, type } from '@/shared/ui/design';
 import { palette } from '@/shared/ui/tds';
 import { useAppStore } from '@/shared/model/app-store';
 import { AlertTodayChoice } from './alert-today-choice';
+import { useMinute } from '../model/use-minute';
 import { notificationPause } from '../model/notification-actions';
 /** @fileoverview 저장된 알림의 노선·방향에 해당하는 첫 두 차량을 기존 도착 Query로 표시한다. */
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { setNotificationPause } from '../api/alerts';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
@@ -28,13 +29,14 @@ type Props = (
   { transport: 'bus'; alert: BusAlert } | { transport: 'subway'; alert: SubwayAlert }
 ) & { kind: 'time' | 'location' };
 
-export function AlertArrivalTimes(props: Props) {
+/** 접힌 카드에는 첫차 시간만, 펼친 카드(detail)에는 위치와 다음 차를 보여준다. */
+export function AlertArrivalTimes(props: Props & { detail?: boolean }) {
   const { alert } = props;
   return <ActiveAlertArrivalTimes {...props} active={alert.enabled} />;
 }
 
 /** 비활성화 시 구독을 해제해 다른 활성 카드의 공유 Query는 유지한다. */
-function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
+function ActiveAlertArrivalTimes(props: Props & { active: boolean; detail?: boolean }) {
   const refreshing = useArrivalTimeRefreshing();
   const [focused, setFocused] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -166,24 +168,40 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
     }
   }
   const pending = !times[0] && (refreshing || query.isFetching);
-  if (times[0] === '운행 종료') return <Text style={type.strong}>오늘 운행이 끝났어요</Text>;
-  if (pending) return <View style={s.pending}><ArrivalTimeIndicator /></View>;
+  const ended = times[0] === '운행 종료';
   const first = times[0] && times[0] !== '—' ? times[0] : undefined;
-  const next = times[1] && times[1] !== '—' ? times[1] : undefined;
+  const next = !ended && times[1] && times[1] !== '—' ? times[1] : undefined;
+  if (props.detail) {
+    const vehicle = props.transport === 'bus' ? '버스' : '열차';
+    return (
+      <>
+        {notes[0] ? <AlertDetail label={`이번 ${vehicle}`}>{notes[0]}</AlertDetail> : null}
+        {next ? (
+          <AlertDetail label={`다음 ${vehicle}`}>
+            {[next, props.transport === 'subway' && notes[1]].filter(Boolean).join(' · ')}
+          </AlertDetail>
+        ) : null}
+      </>
+    );
+  }
+  if (pending) return <View style={s.pending}><ArrivalTimeIndicator alignRight /></View>;
   const live = first && /분|초|곧/.test(first) && !/예상|배차|약/.test(first);
   return (
-    <View style={s.row}>
-      <Text style={[first ? type.number : type.strong, s.time, live && { color: /곧/.test(first) ? tone.danger : tone.accent }]}>
-        {first ?? '도착 정보 없음'}
-      </Text>
-      {notes[0] ? <Text style={type.body}>{notes[0]}</Text> : null}
-      {next ? (
-        <Text style={[type.body, s.next]}>
-          다음 <Text style={[type.strong, s.time]}>{next}</Text>
-          {/* 버스는 시간만으로 충분하지만 열차는 행선지가 달라질 수 있다. */}
-          {props.transport === 'subway' && notes[1] ? ` ${notes[1]}` : ''}
-        </Text>
-      ) : null}
+    <Text
+      numberOfLines={1}
+      style={[first && !ended ? type.number : type.strong, s.time, live && { color: /곧/.test(first) ? tone.danger : tone.accent }]}
+    >
+      {first ?? '정보 없음'}
+    </Text>
+  );
+}
+
+/** 펼친 알림 카드의 한 줄. */
+export function AlertDetail({ label, children }: { label: string; children: string }) {
+  return (
+    <View style={s.detail}>
+      <Text style={type.body}>{label}</Text>
+      <Text style={[type.strong, s.detailValue]}>{children}</Text>
     </View>
   );
 }
@@ -209,19 +227,7 @@ export function AlertTodayControl(props: Props & { busy: boolean; editing?: bool
     },
     onError: () => setError('알림 설정을 변경하지 못했어요. 연결을 확인해주세요.'),
   });
-  const [now, setNow] = useState(Date.now);
-  useFocusEffect(
-    useCallback(() => {
-      const refresh = () => setNow(Date.now());
-      refresh();
-      const timer = setInterval(refresh, 60_000);
-      const subscription = AppState.addEventListener('change', refresh);
-      return () => {
-        clearInterval(timer);
-        subscription.remove();
-      };
-    }, []),
-  );
+  const now = useMinute();
   // 알림 자체가 꺼져 있으면 오늘만 제어할 대상이 없다.
   if (!alert.enabled) return null;
   const paused = Boolean(notificationPause(alert.notificationControl, props.kind, now));
@@ -236,8 +242,8 @@ export function AlertTodayControl(props: Props & { busy: boolean; editing?: bool
 }
 
 const s = StyleSheet.create({
-  row: { minHeight: 28, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
-  time: { color: palette.grey800, fontVariant: ['tabular-nums'] },
-  next: { marginLeft: 'auto' },
-  pending: { height: 28, justifyContent: 'center', alignItems: 'flex-start' },
+  time: { color: palette.grey700, fontVariant: ['tabular-nums'] },
+  pending: { height: 28, justifyContent: 'center' },
+  detail: { flexDirection: 'row', justifyContent: 'space-between', gap: space.m },
+  detailValue: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

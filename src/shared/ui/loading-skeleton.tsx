@@ -42,15 +42,15 @@ export function ListSkeleton({
         >
           {variant === 'alert' ? (
             <>
-              <View style={s.inline}>
-                <View style={s.copy}>
-                  <SkeletonBlock width="56%" height={24} />
+              {[80, 64].map((end) => (
+                <View key={end} style={s.inline}>
+                  <SkeletonBlock width={80} height={32} />
+                  <View style={s.copy}>
+                    <SkeletonBlock width="72%" height={16} />
+                  </View>
+                  <SkeletonBlock width={end} height={16} />
                 </View>
-                <SkeletonBlock width={48} height={32} />
-              </View>
-              <SkeletonBlock width="72%" height={16} />
-              <SkeletonBlock width="40%" height={24} />
-              <SkeletonBlock width="64%" height={16} />
+              ))}
             </>
           ) : variant === 'arrival' ? (
             <>
@@ -132,7 +132,7 @@ const s = StyleSheet.create({
   arrival: { minHeight: 69, paddingVertical: 9, gap: 4 },
   alert: {
     padding: 16,
-    gap: 16,
+    gap: 8,
     borderBottomWidth: 0,
     borderRadius: 24,
     backgroundColor: c.surface,

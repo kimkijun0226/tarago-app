@@ -8,7 +8,7 @@ import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { round, space, tone, type } from '@/shared/ui/design';
 import { IconButton, palette } from '@/shared/ui/tds';
-import { TransportIcon } from '@/shared/ui/transport-icon';
+import { RouteBadge } from '@/shared/ui/route-badge';
 import { useWidgetArrival } from '../model/use-widget-arrival';
 import type { WidgetTarget } from '../model/widget-configuration';
 
@@ -227,9 +227,10 @@ function Arrival({ item, layout, editing }: { item: WidgetTarget; layout: Layout
   const refreshing = useArrivalTimeRefreshing();
   const showLoading = (loading || refreshing) && remainingSeconds === null &&
     (time === '—' || /오류|갱신/.test(time));
-  const title = item.transport === 'subway' && item.expressOnly ? `${item.title} · 급행` : item.title;
   const firstDeparture = time.startsWith('첫차 출발 전') ? time.match(/\b\d{2}:\d{2}\b/)?.[0] : undefined;
-  const value = remainingSeconds !== null ? remainingTime(remainingSeconds) :
+  // 분 단위로만 아는 버스는 지도와 같이 초를 붙이지 않는다.
+  const roughBus = item.transport === 'bus' && /예상|약/.test(time);
+  const value = remainingSeconds !== null ? remainingTime(remainingSeconds, roughBus) :
     firstDeparture ?? (time === '—' ? '정보 없음' : /오류|갱신/.test(time) ? '갱신 지연' : time.split('\n')[0]);
   const caption = remainingSeconds === null ? (firstDeparture ? '첫차' : '') :
     time.includes('배차') ? '배차 예상' : /예상|약/.test(time) ? '예상' : '';
@@ -243,51 +244,45 @@ function Arrival({ item, layout, editing }: { item: WidgetTarget; layout: Layout
   const arrival = showLoading ? (
     <View pointerEvents="none" style={s.timeLoader}><ArrivalTimeIndicator /></View>
   ) : (
-    <View style={s.time}>
+    <View style={[s.time, layout === 'list' && { alignItems: 'flex-end' }]}>
       {caption ? <Text style={type.body}>{caption}</Text> : null}
       <Text style={[known ? type.number : type.strong, { color: timeColor }]} numberOfLines={1}>{value}</Text>
     </View>
   );
-  const name = (
-    <View style={[s.name, layout === 'list' && { flex: 1 }]}>
-      <TransportIcon transport={item.transport} size={24} tintColor={color} />
-      <Text style={[type.title, { flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
-    </View>
-  );
-  const label = `${title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : time}`;
+  const badge = <RouteBadge transport={item.transport} name={item.title.replace(/번$/, '')} color={color} />;
+  const bound = item.transport === 'subway' && item.expressOnly ? `급행 · ${heading}` : heading;
+  const label = `${item.title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : time}`;
   if (layout === 'cards') return (
     <View style={s.card} accessibilityLabel={label}>
-      {name}
+      {badge}
       <View>
-        <Text style={type.body} numberOfLines={1}>{place}</Text>
-        <Text style={type.body} numberOfLines={1}>{heading}</Text>
+        <Text style={type.strong} numberOfLines={1}>{place}</Text>
+        <Text style={type.body} numberOfLines={1}>{bound}</Text>
       </View>
       {arrival}
     </View>
   );
   return (
     <View style={s.listRow} accessibilityLabel={label}>
-      <View style={s.listTop}>
-        {name}
-        <View style={editing && { opacity: 0 }}>{arrival}</View>
+      {badge}
+      <View style={{ flex: 1 }}>
+        <Text style={type.strong} numberOfLines={1}>{place}</Text>
+        <Text style={type.body} numberOfLines={1}>{bound}</Text>
       </View>
-      <Text style={[type.body, editing && s.editingText]} numberOfLines={2}>{[place, heading].filter(Boolean).join(' · ')}</Text>
+      <View style={[s.listTime, editing && { opacity: 0 }]}>{arrival}</View>
     </View>
   );
 }
 
-function remainingTime(seconds: number) {
+function remainingTime(seconds: number, rough = false) {
   if (seconds <= 60) return '곧 도착';
-  return seconds <= 600 ? `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초` : `${Math.ceil(seconds / 60)}분`;
+  return seconds <= 600 && !rough ? `${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초` : `${Math.ceil(seconds / 60)}분`;
 }
 
 const s = StyleSheet.create({
-  listRow: { padding: space.s, borderRadius: round.control },
-  listTop: { minHeight: 28, flexDirection: 'row', alignItems: 'center', gap: space.s },
-  // 삭제 버튼이 덮는 폭만큼 글자를 비워 둔다.
-  editingText: { paddingRight: 56 },
-  name: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  time: { minHeight: 28, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.s },
+  listRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.s, borderRadius: round.control },
+  listTime: { alignItems: 'flex-end' },
+  time: { minHeight: 28 },
   card: { padding: space.m, gap: space.s, borderRadius: round.control, backgroundColor: tone.well },
   addRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: round.control, backgroundColor: tone.well },
   timeLoader: { height: 28, justifyContent: 'center' },

@@ -111,6 +111,8 @@ export function WidgetsScreen() {
       },
     ]);
   };
+  // 편집 중에는 모든 항목을 옮기거나 지울 수 있게 펼친다.
+  const collapsed = (group: FavoriteGroup) => Boolean(group.collapsed) && group.items.length > 0 && !editingItems;
   return (
     <EdgeBack enabled={editingItems && !busy} onBack={() => setEditingItems(false)}>
     <SafeAreaView
@@ -194,8 +196,26 @@ export function WidgetsScreen() {
         {groups.map((group) => (
           <Animated.View key={group.id} layout={LinearTransition.duration(280)} style={s.group}>
             <View style={s.groupHeader}>
-              <Text accessibilityRole="header" numberOfLines={1} style={[type.title, s.groupTitle]}>{group.title}</Text>
-              {!editingItems && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${group.title} 그룹${collapsed(group) ? ', 접힘' : ''}`}
+                accessibilityState={{ expanded: !collapsed(group) }}
+                disabled={disabled || editingItems}
+                onPress={() => void useWidgetSelection.getState().setCollapsed(group.id, !group.collapsed)}
+                style={s.groupTitle}
+              >
+                <Text numberOfLines={1} style={[type.title, { flexShrink: 1 }]}>{group.title}</Text>
+                {collapsed(group) ? <Text style={type.body}>{group.items.length}개</Text> : null}
+                {!editingItems && (
+                  <SymbolView
+                    name={collapsed(group) ? { ios: 'chevron.down', android: 'expand_more' } : { ios: 'chevron.up', android: 'expand_less' }}
+                    size={16}
+                    weight="semibold"
+                    tintColor={palette.grey500}
+                  />
+                )}
+              </Pressable>
+              {!editingItems && !collapsed(group) && (
                 <IconButton
                   name={{ ios: 'plus', android: 'add' }}
                   label={`${group.title}에 즐겨찾기 추가`}
@@ -231,7 +251,7 @@ export function WidgetsScreen() {
                 />
               </Pressable>
             </View>
-            <FavoritesGrid
+            {collapsed(group) ? null : <FavoritesGrid
               items={group.items}
               layout={group.columns === 2 ? 'cards' : 'list'}
               editing={editingItems}
@@ -260,7 +280,7 @@ export function WidgetsScreen() {
                 void open(item);
               }}
               disabled={disabled}
-            />
+            />}
           </Animated.View>
         ))}
         {hydrated && groups.length > 0 && !editingItems && (
@@ -371,7 +391,7 @@ const s = StyleSheet.create({
   // 카드 24 - 안쪽 여백 8 = 행 16. 안팎의 모서리 중심이 일치한다.
   group: { padding: space.s, borderRadius: round.card, backgroundColor: tone.card },
   groupHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.s },
-  groupTitle: { flex: 1 },
+  groupTitle: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.s },
   menu: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   error: { ...type.body, color: tone.danger },
   dropdown: {

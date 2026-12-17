@@ -8,6 +8,10 @@ import {
 } from '@/features/bus-alert/ui/alert-components';
 import { alertConditions } from '@/features/bus-alert/model/alert-conditions';
 import type { ComponentProps } from 'react';
+import { useMinute } from '@/features/bus-alert/model/use-minute';
+import { notificationPause } from '@/features/bus-alert/model/notification-actions';
+import { LINE_COLORS } from '../model/subway-line-colors';
+import { useSubwayStation } from '../model/use-subway-station';
 import { useSubwayAlertPresentation } from '../model/use-subway-alert-presentation';
 import { subwayAlertSubtitle } from '../model/subway-direction';
 import type { SubwayAlert } from '../model/subway-alert';
@@ -82,7 +86,6 @@ export function SubwayAlertsPanel({
                   onLongPress={beginEditing}
                   alert={alert}
                   kind={kind}
-                  title={`${alert.stationName.replace(/역$/, '')}역`}
                   conditions={alertConditions(alert)}
                   notice={alert.enabled && state.pushStatus?.ready === false ? '알림 연결이 필요해요' : undefined}
                   enabled={alert.enabled}
@@ -106,18 +109,28 @@ function SubwaySavedCard({
   ...props
 }: { alert: SubwayAlert; kind: 'time' | 'location' } & Omit<
   ComponentProps<typeof SavedAlertCard>,
-  'subtitle' | 'arrivals' | 'transport' | 'todayControl'
+  'routeName' | 'color' | 'place' | 'heading' | 'arrivalTime' | 'arrivalDetails' | 'pausedToday' | 'transport' | 'todayControl'
 >) {
   const presentation = useSubwayAlertPresentation(alert);
+  const lineName = alert.lineName ?? alert.lineId;
+  // 앱에 색이 없는 노선만 서버 색을 조회한다.
+  const station = useSubwayStation(LINE_COLORS[lineName] ? '' : alert.stationName);
+  const now = useMinute();
   return (
     <SavedAlertCard
       {...props}
       transport="subway"
       todayControl={
-        <AlertTodayControl transport="subway" alert={alert} kind={kind} busy={props.busy} editing={props.editing} onLongPress={props.onLongPress} />
+        <AlertTodayControl transport="subway" alert={alert} kind={kind} busy={props.busy} editing={props.editing} />
       }
-      subtitle={subwayAlertSubtitle(presentation)}
-      arrivals={<AlertArrivalTimes transport="subway" alert={alert} kind={kind} />}
+      routeName={lineName}
+      color={LINE_COLORS[lineName] ?? station.data?.lines.find((line) => line.lineId === alert.lineId)?.color}
+      place={`${alert.stationName.replace(/역$/, '')}역`}
+      // 노선은 이름표가 보여주므로 방면과 행선지만 남긴다.
+      heading={subwayAlertSubtitle(presentation).split(' · ').slice(1).join(' · ').replace(' · 모든 행선지', '')}
+      pausedToday={Boolean(notificationPause(alert.notificationControl, kind, now))}
+      arrivalTime={<AlertArrivalTimes transport="subway" alert={alert} kind={kind} />}
+      arrivalDetails={<AlertArrivalTimes detail transport="subway" alert={alert} kind={kind} />}
     />
   );
 }

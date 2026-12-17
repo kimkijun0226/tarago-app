@@ -7,11 +7,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import { round, space, tone, type } from '@/shared/ui/design';
 import { SetupHeader } from '@/shared/ui/setup-header';
-import { IconButton, palette, Switch } from '@/shared/ui/tds';
+import { Button, IconButton, palette, Switch } from '@/shared/ui/tds';
 import { useRecoveryStore } from '@/shared/model/recovery-store';
 import Sortable from 'react-native-sortables';
 import { AlertSetupPreview } from './alert-setup-preview';
-import { TransportIcon } from '@/shared/ui/transport-icon';
+import { RouteBadge } from '@/shared/ui/route-badge';
+import { AlertDetail } from './alert-arrival-times';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ensureProximityPermission } from '../model/alert-runtime';
 import { showAlertError } from '../model/alert-error-dialog';
@@ -258,31 +259,37 @@ export function AlertNotice({
 const MODE_LABEL = { time: '예약', location: '위치', both: '예약 및 위치' } as const;
 
 /** 알림을 받는 기준을 색·아이콘·글자로 함께 알려 색을 구분하기 어려워도 읽을 수 있게 한다. */
-function KindTag({ kind, enabled }: { kind: 'time' | 'location'; enabled: boolean }) {
+function KindTag({ kind, enabled, short }: { kind: 'time' | 'location'; enabled: boolean; short: boolean }) {
   const place = kind === 'location';
   const color = !enabled ? palette.grey600 : place ? tone.place : tone.accentText;
   return (
-    <View style={[s.kindTag, { backgroundColor: !enabled ? tone.well : place ? tone.placeWell : tone.accentWell }]}>
+    <View style={[s.kindTag, short && s.kindTagShort, { backgroundColor: !enabled ? tone.well : place ? tone.placeWell : tone.accentWell }]}>
       <SymbolView
         name={place ? { ios: 'location.fill', android: 'near_me' } : { ios: 'clock.fill', android: 'schedule' }}
         size={16}
         tintColor={color}
       />
-      <Text style={[type.strong, { color }]}>{MODE_LABEL[kind]}</Text>
+      {short ? null : <Text style={[type.strong, { color }]}>{MODE_LABEL[kind]}</Text>}
     </View>
   );
 }
 
-/** 버스·지하철 목록이 공유하는 카드. 도착 시간을 가장 먼저 보여주며 실제 저장과 삭제는 각 도메인 훅이 수행한다. */
+/**
+ * 버스·지하철 목록이 공유하는 카드. 접힌 상태에는 노선·장소·남은 시간·알림 종류만 두고,
+ * 가끔 쓰는 다음 차·조건·끄기·수정은 눌렀을 때 펼친다. 저장과 삭제는 각 도메인 훅이 수행한다.
+ */
 export function SavedAlertCard({
   editing = false,
   onLongPress,
-  title,
-  subtitle,
-  direction,
+  routeName,
+  color,
+  place,
+  heading,
   conditions,
   notice,
-  arrivals,
+  arrivalTime,
+  arrivalDetails,
+  pausedToday,
   todayControl,
   transport,
   enabled,
@@ -294,12 +301,15 @@ export function SavedAlertCard({
   editing?: boolean;
   onLongPress?: () => void;
   transport: 'bus' | 'subway';
-  title: string;
-  subtitle: string;
-  direction?: ReactNode;
+  routeName: string;
+  color?: string;
+  place: string;
+  heading?: string;
   conditions: ReturnType<typeof alertConditions>;
   notice?: string;
-  arrivals: ReactNode;
+  arrivalTime: ReactNode;
+  arrivalDetails: ReactNode;
+  pausedToday: boolean;
   todayControl: ReactNode;
   enabled: boolean;
   busy: boolean;
@@ -307,49 +317,74 @@ export function SavedAlertCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const open = expanded && !editing;
+  const title = `${routeName} ${place}`;
   const mode = conditions.length > 1 ? 'both' : (conditions[0]?.kind ?? 'time');
-  const edit = {
-    accessibilityRole: 'button' as const,
-    accessibilityLabel: `${title} ${MODE_LABEL[mode]} 알림 수정`,
-    onPress: onEdit,
-    onLongPress,
-    delayLongPress: 300,
-    disabled: editing || busy,
-  };
   return (
     <View>
       <Sortable.Handle>
         <Sortable.Touchable gestureMode="simultaneous" onLongPress={onLongPress}>
           <View style={s.savedCard}>
-            <View style={s.savedHeader}>
-              <Pressable {...edit} style={s.savedTitle}>
-                <TransportIcon transport={transport} size={24} tintColor={enabled ? palette.grey700 : tone.muted} />
-                <Text numberOfLines={1} style={[type.title, { flexShrink: 1 }, !enabled && s.off]}>{title}</Text>
-                {conditions.map(({ kind }) => <KindTag key={kind} kind={kind} enabled={enabled} />)}
-              </Pressable>
-              {editing ? (
-                <View style={{ width: 52 }} />
-              ) : (
-                <Switch
-                  label={`${title} ${subtitle} 전체 알림 활성화`}
-                  disabled={busy}
-                  value={enabled}
-                  onChange={onToggle}
-                  onLongPress={onLongPress}
-                />
-              )}
-            </View>
-            <Pressable {...edit} accessible={false} style={{ gap: space.s }}>
-              <Text numberOfLines={2} style={type.body}>{subtitle}{direction}</Text>
-              {enabled ? arrivals : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${title} ${MODE_LABEL[mode]} 알림${enabled ? '' : ' 꺼짐'}`}
+              accessibilityHint={open ? '눌러서 접기' : '눌러서 자세히 보기'}
+              accessibilityState={{ expanded: open }}
+              disabled={editing}
+              onPress={() => setExpanded((value) => !value)}
+              onLongPress={onLongPress}
+              delayLongPress={300}
+              style={s.savedSummary}
+            >
+              <View style={s.savedLine}>
+                <RouteBadge transport={transport} name={routeName} color={color} muted={!enabled} />
+                <Text numberOfLines={1} style={[type.strong, s.savedPlace, !enabled && s.off]}>{place}</Text>
+                <View style={editing && s.hidden}>
+                  {enabled ? arrivalTime : <Text style={[type.strong, s.off]}>꺼짐</Text>}
+                </View>
+              </View>
+              <View style={s.savedLine}>
+                <View style={s.kindTags}>
+                  {conditions.map(({ kind }) => <KindTag key={kind} kind={kind} enabled={enabled} short={conditions.length > 1} />)}
+                </View>
+                <Text numberOfLines={1} style={[type.body, s.savedPlace]}>
+                  {enabled && pausedToday ? '오늘은 쉬어요' : heading}
+                </Text>
+                <View style={editing && s.hidden}>
+                  <SymbolView
+                    name={open ? { ios: 'chevron.up', android: 'expand_less' } : { ios: 'chevron.down', android: 'expand_more' }}
+                    size={16}
+                    weight="semibold"
+                    tintColor={palette.grey500}
+                  />
+                </View>
+              </View>
+              {notice ? <Text style={[type.body, { color: tone.danger }]}>{notice}</Text> : null}
             </Pressable>
-            <View style={s.savedHeader}>
-              <Pressable {...edit} accessible={false} style={{ flex: 1 }}>
-                {conditions.map(({ kind, text }) => <Text key={kind} style={type.body}>{text}</Text>)}
-              </Pressable>
-              {todayControl}
-            </View>
-            {notice ? <Text style={[type.body, { color: tone.danger }]}>{notice}</Text> : null}
+            {open ? (
+              <View style={s.savedDetails}>
+                {enabled ? arrivalDetails : null}
+                {conditions.map(({ kind, text }) => (
+                  <AlertDetail key={kind} label={MODE_LABEL[kind]}>{text}</AlertDetail>
+                ))}
+                <View style={s.savedSwitch}>
+                  <Text style={type.body}>알림 받기</Text>
+                  <Switch label={`${title} 전체 알림 활성화`} disabled={busy} value={enabled} onChange={onToggle} />
+                </View>
+                <View style={s.options}>
+                  {todayControl}
+                  <Button
+                    variant="neutral"
+                    title="수정"
+                    accessibilityLabel={`${title} ${MODE_LABEL[mode]} 알림 수정`}
+                    disabled={busy}
+                    onPress={onEdit}
+                    style={s.savedAction}
+                  />
+                </View>
+              </View>
+            ) : null}
           </View>
         </Sortable.Touchable>
       </Sortable.Handle>
@@ -412,10 +447,18 @@ const s = StyleSheet.create({
   },
   weekdaySelected: { backgroundColor: tone.accent },
   weekdaySelectedText: { color: tone.onAccent },
-  savedCard: { padding: space.m, gap: space.s, borderRadius: round.card, backgroundColor: tone.card },
-  savedHeader: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: space.s },
-  savedTitle: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.s },
-  kindTag: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.s, borderRadius: round.inner },
+  savedCard: { borderRadius: round.card, backgroundColor: tone.card },
+  savedSummary: { padding: space.m, gap: space.s },
+  savedLine: { minHeight: 32, flexDirection: 'row', alignItems: 'center', gap: space.s },
+  savedPlace: { flex: 1 },
+  savedDetails: { paddingHorizontal: space.m, paddingBottom: space.m, gap: space.s },
+  savedSwitch: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  savedAction: { flex: 1, minHeight: 48 },
+  // 노선 이름표와 같은 폭을 써서 장소와 방면의 시작선을 맞춘다.
+  kindTags: { width: 80, flexDirection: 'row', gap: space.s },
+  kindTag: { flex: 1, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: round.inner },
+  kindTagShort: { minWidth: 32 },
+  hidden: { opacity: 0 },
   off: { color: palette.grey500 },
-  remove: { position: 'absolute', top: space.s, right: space.s, zIndex: 2, borderRadius: round.control, backgroundColor: tone.dangerWell },
+  remove: { position: 'absolute', top: space.m, right: space.m, zIndex: 2, borderRadius: round.control, backgroundColor: tone.dangerWell },
 });

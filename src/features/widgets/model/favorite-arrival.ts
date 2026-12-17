@@ -66,8 +66,8 @@ export function buildFavoriteArrival(
   timetable?: SubwayTimetable,
 ) {
   const query = item.transport === 'bus' ? bus : subway;
-  let color =
-    item.color ?? (item.transport === 'subway' ? LINE_COLORS[item.title] : undefined) ?? '#2869DB';
+  // 저장 당시 서버 색보다 지도·알림과 같은 호선 색을 우선한다.
+  let color = (item.transport === 'subway' ? LINE_COLORS[item.title] : undefined) ?? item.color ?? '#2869DB';
   let direction = item.directionLabel;
   let time = '—';
   let remainingSeconds: number | null = null;

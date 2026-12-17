@@ -5,7 +5,7 @@ import type { WidgetTarget } from './widget-configuration';
 
 const STORAGE_KEY = `tarago-favorite-groups-v1-${API_STORAGE_SCOPE}`;
 const LEGACY_KEY = `tarago-widget-targets-v2-${API_STORAGE_SCOPE}`;
-export type FavoriteGroup = { id: string; title: string; items: WidgetTarget[]; columns?: 2 | 3 | 4 };
+export type FavoriteGroup = { id: string; title: string; items: WidgetTarget[]; columns?: 2 | 3 | 4; collapsed?: boolean };
 export type WidgetMapSelection = { transport: 'bus' | 'subway'; requestId: string };
 
 type WidgetState = {
@@ -16,6 +16,8 @@ type WidgetState = {
   createGroup: (title: string) => Promise<string | null>;
   renameGroup: (id: string, title: string) => Promise<boolean>;
   setColumns: (id: string, columns: 2 | 3 | 4) => Promise<boolean>;
+  /** 지금 보지 않는 그룹을 접어 둔다. 다음에 앱을 열어도 유지한다. */
+  setCollapsed: (id: string, collapsed: boolean) => Promise<boolean>;
   removeGroup: (id: string) => Promise<void>;
   mapSelection: WidgetMapSelection | null;
   startMapSelection: (selection: WidgetMapSelection) => void;
@@ -129,6 +131,8 @@ export const useWidgetSelection = create<WidgetState>()((set, get) => {
       if (columns !== 2 && columns !== 3 && columns !== 4) return false;
       return save(get().groups.map((group) => (group.id === id ? { ...group, columns } : group)));
     },
+    setCollapsed: async (id, collapsed) =>
+      save(get().groups.map((group) => (group.id === id ? { ...group, collapsed } : group))),
     removeGroup: async (id) => {
       await save(get().groups.filter((group) => group.id !== id));
     },
@@ -182,6 +186,7 @@ export const useWidgetSelection = create<WidgetState>()((set, get) => {
               title: group.title.trim().slice(0, 40),
               items: uniqueItems(group.items),
               columns: 'columns' in group && (group.columns === 2 || group.columns === 3) ? group.columns : 4,
+              ...('collapsed' in group && group.collapsed === true ? { collapsed: true } : {}),
             };
           });
           if ('activeGroupId' in saved && typeof saved.activeGroupId === 'string')

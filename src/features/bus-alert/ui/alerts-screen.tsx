@@ -3,6 +3,9 @@ import { BottomBar, Button, IconButton, Result } from '@/shared/ui/tds';
 import { EdgeBack } from '@/shared/ui/edge-back';
 import { ArrivalTimeRefresh } from '@/shared/ui/arrival-time-entrance';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
+import { getBusRouteBadge } from '@/features/bus-stop/model/bus-arrival';
+import { notificationPause } from '../model/notification-actions';
+import { useMinute } from '../model/use-minute';
 import { normalizeBusStopNumber } from '@/features/bus-stop/model/bus-stop-number';
 import type { BusAlert } from '../model/bus-alert';
 import { EditableAlertList } from '@/features/bus-alert/ui/editable-alert-list';
@@ -12,7 +15,7 @@ import { TransportSelector } from '@/shared/ui/transport-selector';
 import { AlertKindSelector } from './alert-kind-selector';
 import { AppHeader } from '@/shared/ui/app-header';
 import Animated, { Easing, ReduceMotion, useAnimatedRef, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/shared/model/app-store';
@@ -464,20 +467,12 @@ function BusAlertsPanel({
             <EditableAlertList transport="bus" scrollableRef={scrollableRef} onDragActive={onDragActive} dismissVersion={dismissVersion} items={visibleAlerts} disabled={busy} render={(alert, editing, beginEditing) => {
               const kind = all ? (alert.scheduledEnabled ? 'time' : 'location') : selectedKind;
               return (
-                <SavedAlertCard
+                <BusSavedCard
                   editing={editing}
                   onLongPress={beginEditing}
-                  transport="bus"
-                  todayControl={
-                    <AlertTodayControl transport="bus" alert={alert} kind={kind} busy={busy} editing={editing} onLongPress={beginEditing} />
-                  }
-                  title={`${alert.busNumber}번`}
-                  subtitle={alert.stop.name}
-                  direction={<SavedBusAlertDirection alert={alert} />}
-                  arrivals={<AlertArrivalTimes transport="bus" alert={alert} kind={kind} />}
-                  conditions={alertConditions(alert)}
+                  alert={alert}
+                  kind={kind}
                   notice={alert.enabled && state.pushStatus?.ready === false ? '알림 연결이 필요해요' : undefined}
-                  enabled={alert.enabled}
                   busy={busy}
                   onToggle={(value) => void state.toggle(alert, value)}
                   onEdit={() => state.edit(alert)}
@@ -492,16 +487,35 @@ function BusAlertsPanel({
   );
 }
 
-/** Read the matching route's direction from the existing shared arrivals cache. */
-function SavedBusAlertDirection({ alert }: { alert: BusAlert }) {
+/** 이미 받아 둔 도착 목록에서 노선 색과 방면을 찾아 쓴다. 추가로 조회하지 않는다. */
+function BusSavedCard({ alert, kind, ...props }: { alert: BusAlert; kind: 'time' | 'location' } & Pick<
+  ComponentProps<typeof SavedAlertCard>,
+  'editing' | 'onLongPress' | 'notice' | 'busy' | 'onToggle' | 'onEdit' | 'onDelete'
+>) {
   const { data } = useBusArrivals(alert.stationId, false, alert.routeId);
-  const route = data?.find((arrival) => arrival.routeId === alert.routeId &&
-    (alert.stationSeq === undefined || arrival.stationSeq === alert.stationSeq) &&
-    (arrival.direction || arrival.nextStopName));
+  const rows = data?.filter((arrival) => arrival.routeId === alert.routeId &&
+    (alert.stationSeq === undefined || arrival.stationSeq === alert.stationSeq));
+  const route = rows?.find((arrival) => arrival.direction || arrival.nextStopName);
   const direction = (route?.direction || route?.nextStopName)?.replace(/\s*방면$/, '').trim();
-  // 방면을 모를 때만 정류소 번호로 반대편 정류소와 구분한다.
-  const detail = direction ? `${direction} 방면` : normalizeBusStopNumber(alert.stop.arsId);
-  return detail ? ` · ${detail}` : null;
+  const stopNumber = normalizeBusStopNumber(alert.stop.arsId);
+  const now = useMinute();
+  return (
+    <SavedAlertCard
+      {...props}
+      transport="bus"
+      routeName={alert.busNumber}
+      color={getBusRouteBadge(rows?.[0]?.routeType ?? '')?.color}
+      place={alert.stop.name}
+      // 방면을 모를 때만 정류소 번호로 반대편 정류소와 구분한다.
+      heading={direction ? `${direction} 방면` : stopNumber ? `정류소 ${stopNumber}` : undefined}
+      conditions={alertConditions(alert)}
+      enabled={alert.enabled}
+      pausedToday={Boolean(notificationPause(alert.notificationControl, kind, now))}
+      arrivalTime={<AlertArrivalTimes transport="bus" alert={alert} kind={kind} />}
+      arrivalDetails={<AlertArrivalTimes detail transport="bus" alert={alert} kind={kind} />}
+      todayControl={<AlertTodayControl transport="bus" alert={alert} kind={kind} busy={props.busy} editing={props.editing} />}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
