@@ -1,21 +1,14 @@
 import { useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
-import { EditWiggle } from '@/shared/ui/edit-wiggle';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Sortable, { type SortableGridRenderItem } from 'react-native-sortables';
-import Animated, { FadeOut, useSharedValue, useAnimatedStyle, withTiming, withSpring, ReduceMotion, type AnimatedRef } from 'react-native-reanimated';
+import { FadeOut, type AnimatedRef } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { round, space, tone, type } from '@/shared/ui/design';
-import { VehicleIcon } from '@/shared/ui/vehicle-icon';
-import { lineColor } from '@/shared/ui/line-color';
-import { palette } from '@/shared/ui/tds/tokens';
-import { IconButton } from '@/shared/ui/tds';
+import { VehicleDot } from '@/shared/ui/vehicle-icon';
 import { ArrivalTimes } from '@/shared/ui/arrival-times';
 import { useWidgetArrival } from '../model/use-widget-arrival';
 import type { WidgetTarget } from '../model/widget-configuration';
-
-type Cell = { id: string; target?: WidgetTarget };
 
 function feedback(kind: 'lift' | 'move' | 'drop') {
   const task =
@@ -37,29 +30,36 @@ function feedback(kind: 'lift' | 'move' | 'drop') {
   void task.catch((error: unknown) => console.warn('즐겨찾기 진동 실패', error));
 }
 
-/** 추가 칸은 고정하고 저장된 시간표만 그룹 안에서 정렬한다. */
+/**
+ * 고른 폴더의 즐겨찾기 목록. 편집 모드 없이 길게 누르면 바로 끌 수 있다.
+ * 목록 안에서 놓으면 순서를 바꾸고, 위쪽 폴더나 아래 삭제 칸에 놓으면 화면(onDrop)이 처리한다.
+ */
 export function FavoritesGrid({
   items,
-  editing,
-  onEdit,
-  onCancelEdit,
-  onAdd,
   onOpen,
-  onRemove,
   onReorder,
+  onRemove,
+  onMove,
   disabled,
   scrollableRef,
+  onDragStart,
+  onDragMove,
+  onDrop,
 }: {
   items: WidgetTarget[];
-  editing: boolean;
-  onEdit: () => void;
-  onCancelEdit: () => void;
-  onAdd: () => void;
   onOpen: (item: WidgetTarget) => void;
-  onRemove: (item: WidgetTarget) => void;
   onReorder: (ids: string[]) => Promise<boolean>;
+  /** 끌기를 쓰기 어려울 때 읽어 주기 동작으로 지운다. */
+  onRemove: (item: WidgetTarget) => void;
+  /** 끌기를 쓰기 어려울 때 읽어 주기 동작으로 다른 폴더를 고른다. */
+  onMove?: (item: WidgetTarget) => void;
   disabled: boolean;
   scrollableRef: AnimatedRef<ScrollView>;
+  onDragStart?: () => void;
+  /** 끄는 동안 손가락의 화면 좌표. 위쪽 폴더나 아래 삭제 칸에 올라갔는지 판단한다. */
+  onDragMove?: (x: number, y: number) => void;
+  /** 놓을 때 다른 폴더로 옮기거나 지웠으면 true. 그때는 순서를 바꾸지 않는다. */
+  onDrop?: (id: string) => boolean;
 }) {
   const [pendingOrder, setPendingOrder] = useState<{
     source: WidgetTarget[];
@@ -67,127 +67,73 @@ export function FavoritesGrid({
   } | null>(null);
   const ordered = pendingOrder?.source === items ? pendingOrder.items : items;
   const dragging = useRef(false);
-  const lastLift = useRef(0);
   const suppressTapUntil = useRef(0);
   const lastMoveFeedback = useRef(0);
-  const cells = useMemo<Cell[]>(
-    () => [
-      ...ordered.map((target) => ({ id: target.id, target })),
-      // 추가는 그룹 제목 옆 버튼이 맡고, 빈 그룹에서만 자리를 안내한다.
-      ...(ordered.length ? [] : [{ id: 'add' }]),
-    ],
-    [ordered],
-  );
-  const addScale = useSharedValue(1);
-  const addMotion = useAnimatedStyle(() => ({ transform: [{ scale: addScale.get() }] }));
 
-  const beginEditing = useCallback(() => {
-    if (!disabled && !editing && Date.now() - lastLift.current >= 700) {
-      lastLift.current = Date.now();
-      feedback('lift');
-      onEdit();
-    }
-  }, [disabled, editing, onEdit]);
-
-  const renderItem = useCallback<SortableGridRenderItem<Cell>>(
-    ({ item, index }) => (
-      <View>
-        {item.target ? (
-          <View onTouchStart={(event) => event.stopPropagation()}>
-            <Sortable.Handle>
-              <Sortable.Touchable
-                gestureMode="simultaneous"
-                onLongPress={beginEditing}
-                onTap={() => {
-                  if (!disabled && !editing && !dragging.current && Date.now() > suppressTapUntil.current && item.target)
-                    onOpen(item.target);
-                }}
-                accessible
-                accessibilityRole="button"
-                accessibilityState={{ disabled }}
-                accessibilityActions={editing ? [] : [{ name: 'activate' }, { name: 'edit', label: '즐겨찾기 편집' }]}
-                onAccessibilityAction={({ nativeEvent }) => {
-                  if (disabled || editing || !item.target) return;
-                  if (nativeEvent.actionName === 'activate') onOpen(item.target);
-                  if (nativeEvent.actionName === 'edit') onEdit();
-                }}
-                accessibilityLabel={`${item.target.title} ${item.target.stationName}${editing ? ' 순서 변경' : ' 상세 보기'}`}
-                accessibilityHint="길게 누른 채 움직이면 순서를 바꿀 수 있어요"
-              >
-                <EditWiggle active={editing} index={index} amplitude={0.5}>
-                  <Arrival item={item.target} editing={editing} />
-                </EditWiggle>
-              </Sortable.Touchable>
-            </Sortable.Handle>
-            {editing && (
-              <View style={s.remove}>
-                <IconButton
-                  name={{ ios: 'trash.fill', android: 'delete' }}
-                  label={`${item.target.title} 즐겨찾기 삭제`}
-                  color={tone.danger}
-                  disabled={disabled}
-                  onPress={() => {
-                    if (item.target) {
-                      feedback('drop');
-                      onRemove(item.target);
-                    }
-                  }}
-                />
-              </View>
-            )}
-          </View>
-        ) : (
-          <Sortable.Handle mode="fixed-order">
-            <Animated.View style={addMotion}>
-            <Pressable
-              disabled={disabled}
-              accessibilityRole="button"
-              accessibilityLabel={editing ? '즐겨찾기 수정 취소' : '즐겨찾기 추가'}
-              onTouchStart={(event) => event.stopPropagation()}
-              onPressIn={() => addScale.set(withTiming(0.98, { duration: 200, reduceMotion: ReduceMotion.System }))}
-              onPressOut={() => addScale.set(withSpring(1, { damping: 12, stiffness: 320, reduceMotion: ReduceMotion.System }))}
-              onPress={editing ? onCancelEdit : onAdd}
-              style={({ pressed }) => [s.addRow, pressed && { backgroundColor: tone.pressed }, { opacity: editing ? 0.4 : 1 }]}
-            >
-              <SymbolView name={{ ios: 'plus', android: 'add' }} size={24} weight="semibold" tintColor={tone.accent} />
-              <Text style={[type.strong, { color: tone.accentText }]} numberOfLines={1} adjustsFontSizeToFit>버스·지하철 추가</Text>
-            </Pressable>
-            </Animated.View>
-          </Sortable.Handle>
-        )}
+  const renderItem = useCallback<SortableGridRenderItem<WidgetTarget>>(
+    ({ item }) => (
+      <View onTouchStart={(event) => event.stopPropagation()}>
+        <Sortable.Handle>
+          <Sortable.Touchable
+            gestureMode="simultaneous"
+            onTap={() => {
+              if (!disabled && !dragging.current && Date.now() > suppressTapUntil.current) onOpen(item);
+            }}
+            accessible
+            accessibilityRole="button"
+            accessibilityState={{ disabled }}
+            accessibilityActions={[
+              { name: 'activate' },
+              ...(onMove ? [{ name: 'move', label: '다른 폴더로 옮기기' }] : []),
+              { name: 'delete', label: '즐겨찾기 삭제' },
+            ]}
+            onAccessibilityAction={({ nativeEvent }) => {
+              if (disabled) return;
+              if (nativeEvent.actionName === 'activate') onOpen(item);
+              if (nativeEvent.actionName === 'move') onMove?.(item);
+              if (nativeEvent.actionName === 'delete') onRemove(item);
+            }}
+            accessibilityLabel={`${item.title} ${item.stationName} 상세 보기`}
+            accessibilityHint="길게 누른 채 끌면 순서를 바꾸거나 위의 다른 폴더로 옮길 수 있어요"
+          >
+            <Arrival item={item} />
+          </Sortable.Touchable>
+        </Sortable.Handle>
       </View>
     ),
-    [addMotion, addScale, beginEditing, disabled, editing, onOpen, onRemove, onAdd, onCancelEdit, onEdit],
+    [disabled, onOpen, onMove, onRemove],
   );
   return (
     <View>
       <Sortable.Grid
-        data={cells}
+        data={ordered}
+        keyExtractor={(item) => item.id}
         renderItem={renderItem}
-        columns={2}
-        rowGap={space.s}
-        columnGap={space.s}
+        columns={1}
+        rowGap={space.m}
         customHandle
         strategy="insert"
         scrollableRef={scrollableRef}
         sortEnabled={!disabled}
-        dragActivationDelay={editing ? 0 : 400}
-        dragActivationFailOffset={editing ? 24 : 5}
+        dragActivationDelay={300}
+        dragActivationFailOffset={8}
         autoScrollEnabled
         autoScrollActivationOffset={88}
         autoScrollMaxOverscroll={0}
         enableActiveItemSnap={false}
-        activationAnimationDuration={100}
+        activationAnimationDuration={150}
         dropAnimationDuration={0}
-        activeItemScale={1}
-        inactiveItemOpacity={0.85}
+        activeItemScale={1.02}
+        activeItemShadowOpacity={0.12}
+        inactiveItemOpacity={0.6}
         dimensionsAnimationType="worklet"
         itemsLayoutTransitionMode="all"
         itemExiting={FadeOut.duration(150)}
         onDragStart={() => {
           dragging.current = true;
           lastMoveFeedback.current = Date.now();
-          beginEditing();
+          feedback('lift');
+          onDragStart?.();
         }}
         onOrderChange={() => {
           const now = Date.now();
@@ -200,13 +146,14 @@ export function FavoritesGrid({
           suppressTapUntil.current = Date.now() + 400;
           feedback('drop');
         }}
-        onDragEnd={({ data }) => {
+        onDragMove={onDragMove ? ({ touchData }) => onDragMove(touchData.absoluteX, touchData.absoluteY) : undefined}
+        onDragEnd={({ data, key }) => {
           dragging.current = false;
           suppressTapUntil.current = Date.now() + 400;
-          const next = data.flatMap((cell) => (cell.target ? [cell.target] : []));
-          if (next.some((item, index) => item.id !== items[index]?.id)) {
-            setPendingOrder({ source: items, items: next });
-            void onReorder(next.map((item) => item.id)).then((saved) => {
+          if (onDrop?.(key)) return;
+          if (data.some((item, index) => item.id !== items[index]?.id)) {
+            setPendingOrder({ source: items, items: data });
+            void onReorder(data.map((item) => item.id)).then((saved) => {
               if (!saved) setPendingOrder(null);
             });
           }
@@ -215,8 +162,8 @@ export function FavoritesGrid({
     </View>
   );
 }
-/** 저장한 노선 하나를 벤토 칸으로 그린다. 위에 노선·정류장, 아래에 이번 차와 다음 차를 '방면 / 시간' 두 줄씩 둔다. */
-function Arrival({ item, editing }: { item: WidgetTarget; editing: boolean }) {
+/** 저장한 노선 하나. 알림 카드처럼 위에 노선·정류장, 아래에 이번 차와 다음 차를 '방면 · 시간' 한 줄씩 둔다. */
+function Arrival({ item }: { item: WidgetTarget }) {
   const { direction, time, color, remainingSeconds, loading, next } = useWidgetArrival(item);
   const refreshing = useArrivalTimeRefreshing();
   const showLoading = (loading || refreshing) && remainingSeconds === null &&
@@ -229,22 +176,22 @@ function Arrival({ item, editing }: { item: WidgetTarget; editing: boolean }) {
   const label = (value: string) => item.transport === 'subway'
     ? value.split(' · ').map((part) => part.trim()).find((part) => /행$/.test(part)) ?? bound
     : bound;
-  const kind = item.transport !== 'subway' ? '' : item.expressOnly ? '급행' : item.localOnly ? '일반' : '';
+  const kind = item.transport !== 'subway' ? '' : item.expressOnly ? '급행만' : item.localOnly ? '일반만' : '';
   const place = item.transport === 'subway' ? `${item.stationName.replace(/역$/, '')}역` : item.stationName;
-  const sub = [place, item.transport === 'subway' ? bound : '', kind].filter(Boolean).join(' · ');
+  // 버스 방면은 아래 도착 줄마다 붙으므로 지하철만 방면을 부제로 둔다.
+  const sub = item.transport === 'subway' ? [bound, kind].filter(Boolean).join(' · ') : '';
   const name = item.title.replace(/번$/, '');
   return (
-    <View style={s.tile} accessibilityLabel={`${item.title} ${sub}`}>
+    <View style={s.card} accessibilityLabel={`${item.title} ${place} ${sub}`}>
       <View style={s.head}>
-        <View style={s.nameRow}>
-          <VehicleIcon transport={item.transport} size={20} color={lineColor(color)} />
-          <Text style={[type.strong, s.name]} numberOfLines={1}>{name}</Text>
+        <VehicleDot transport={item.transport} color={color} />
+        <View style={s.route}>
+          <Text style={type.title} numberOfLines={1}>{name}<Text style={type.strong}>  {place}</Text></Text>
+          {sub ? <Text style={type.body} numberOfLines={1}>{sub}</Text> : null}
         </View>
-        <Text style={type.small} numberOfLines={1}>{sub}</Text>
       </View>
-      <View style={editing && s.hidden}>
+      <View>
         <ArrivalTimes
-          stacked
           loading={showLoading}
           rows={[
             { time: first, label: label(direction) },
@@ -277,12 +224,8 @@ function arrivalText(time: string, seconds: number | null, bus: boolean) {
 }
 
 const s = StyleSheet.create({
-  // 그룹 카드(모서리 24) 안의 칸이라 한 단계 덜 둥근 16을 쓴다.
-  tile: { gap: space.m, padding: space.m, borderRadius: round.control, backgroundColor: tone.card },
-  head: { gap: 0 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
-  name: { flex: 1, fontWeight: '700', color: palette.grey900 },
-  hidden: { opacity: 0 },
-  addRow: { minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: space.s, padding: space.m, borderRadius: round.control, backgroundColor: tone.card },
-  remove: { position: 'absolute', top: space.s, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
+  // 알림 카드와 같은 흰 카드(모서리 24, 안쪽 16)를 쓴다.
+  card: { gap: space.m, padding: space.m, borderRadius: round.card, backgroundColor: tone.surface },
+  head: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.m },
+  route: { flex: 1 },
 });

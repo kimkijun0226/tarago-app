@@ -90,6 +90,7 @@ export default function RootLayout() {
             <Stack.Screen name="widget-direction" />
             <Stack.Screen name="widget-map" options={{ gestureEnabled: false }} />
             <Stack.Screen name="place-edit" />
+            <Stack.Screen name="favorite-group" />
           </Stack>
           <RecoveryOverlay />
         </ThemeProvider>

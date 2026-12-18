@@ -5,7 +5,8 @@ import type { WidgetTarget } from './widget-configuration';
 
 const STORAGE_KEY = `tarago-favorite-groups-v1-${API_STORAGE_SCOPE}`;
 const LEGACY_KEY = `tarago-widget-targets-v2-${API_STORAGE_SCOPE}`;
-export type FavoriteGroup = { id: string; title: string; items: WidgetTarget[]; columns?: 2 | 3 | 4; collapsed?: boolean };
+/** 사용자가 이름 붙인 폴더(예: 집앞, 온수역, 회사). icon은 내 장소와 같은 아이콘 키다. */
+export type FavoriteGroup = { id: string; title: string; icon?: string; items: WidgetTarget[]; columns?: 2 | 3 | 4; collapsed?: boolean };
 export type WidgetMapSelection = { transport: 'bus' | 'subway'; requestId: string };
 
 type WidgetState = {
@@ -13,12 +14,11 @@ type WidgetState = {
   activeGroupId: string | null;
   selected: WidgetTarget[];
   activateGroup: (id: string) => boolean;
-  createGroup: (title: string) => Promise<string | null>;
-  renameGroup: (id: string, title: string) => Promise<boolean>;
-  setColumns: (id: string, columns: 2 | 3 | 4) => Promise<boolean>;
-  /** 지금 보지 않는 그룹을 접어 둔다. 다음에 앱을 열어도 유지한다. */
-  setCollapsed: (id: string, collapsed: boolean) => Promise<boolean>;
-  removeGroup: (id: string) => Promise<void>;
+  createGroup: (title: string, icon: string) => Promise<string | null>;
+  updateGroup: (id: string, title: string, icon: string) => Promise<boolean>;
+  removeGroup: (id: string) => Promise<boolean>;
+  /** 즐겨찾기 하나를 다른 폴더로 옮긴다. 옮길 폴더에 이미 있으면 원래 폴더에서만 뺀다. */
+  move: (itemId: string, fromId: string, toId: string) => Promise<boolean>;
   mapSelection: WidgetMapSelection | null;
   startMapSelection: (selection: WidgetMapSelection) => void;
   finishMapSelection: () => void;
@@ -113,29 +113,32 @@ export const useWidgetSelection = create<WidgetState>()((set, get) => {
       const group = get().groups.find((group) => group.id === id);
       if (!group) return false;
       set({ activeGroupId: id, selected: group.items });
+      // 마지막에 본 폴더를 다음에 앱을 열 때도 먼저 보인다.
+      void Storage.setItem(STORAGE_KEY, JSON.stringify({ groups: get().groups, activeGroupId: id }))
+        .catch((error: unknown) => console.warn('즐겨찾기 폴더 선택 저장 실패', error instanceof Error ? error.name : 'unknown'));
       return true;
     },
-    createGroup: async (title) => {
-      const name = title.trim().slice(0, 40);
+    createGroup: async (title, icon) => {
+      const name = title.trim().slice(0, 20);
       if (!name) return null;
       const id = `group:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`;
-      return (await save([...get().groups, { id, title: name, items: [] }], id)) ? id : null;
+      return (await save([...get().groups, { id, title: name, icon, items: [] }], id)) ? id : null;
     },
-    renameGroup: async (id, title) => {
-      const name = title.trim().slice(0, 40);
+    updateGroup: async (id, title, icon) => {
+      const name = title.trim().slice(0, 20);
       if (!name || !get().groups.some((group) => group.id === id)) return false;
-      return save(
-        get().groups.map((group) => (group.id === id ? { ...group, title: name } : group)),
-      );
+      return save(get().groups.map((group) => (group.id === id ? { ...group, title: name, icon } : group)));
     },
-    setColumns: async (id, columns) => {
-      if (columns !== 2 && columns !== 3 && columns !== 4) return false;
-      return save(get().groups.map((group) => (group.id === id ? { ...group, columns } : group)));
-    },
-    setCollapsed: async (id, collapsed) =>
-      save(get().groups.map((group) => (group.id === id ? { ...group, collapsed } : group))),
-    removeGroup: async (id) => {
-      await save(get().groups.filter((group) => group.id !== id));
+    removeGroup: async (id) => save(get().groups.filter((group) => group.id !== id)),
+    move: async (itemId, fromId, toId) => {
+      const groups = get().groups;
+      const item = groups.find((group) => group.id === fromId)?.items.find((value) => value.id === itemId);
+      if (!item || fromId === toId || !groups.some((group) => group.id === toId)) return false;
+      return save(groups.map((group) => {
+        if (group.id === fromId) return { ...group, items: group.items.filter((value) => value.id !== itemId) };
+        if (group.id === toId && !group.items.some((value) => value.id === itemId)) return { ...group, items: [...group.items, item] };
+        return group;
+      }));
     },
     mapSelection: null,
     startMapSelection: (mapSelection) => set({ mapSelection }),
@@ -185,6 +188,7 @@ export const useWidgetSelection = create<WidgetState>()((set, get) => {
             return {
               id: group.id,
               title: group.title.trim().slice(0, 40),
+              ...('icon' in group && typeof group.icon === 'string' ? { icon: group.icon } : {}),
               items: uniqueItems(group.items),
               columns: 'columns' in group && (group.columns === 2 || group.columns === 3) ? group.columns : 4,
               ...('collapsed' in group && group.collapsed === true ? { collapsed: true } : {}),
