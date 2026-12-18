@@ -1,3 +1,4 @@
+import { alertNameKey, useAlertNames } from '@/shared/model/alert-names';
 import { showAlertError } from './alert-error-dialog';
 import { useCallback, useRef, useState } from 'react';
 import { Alert } from 'react-native';
@@ -104,7 +105,7 @@ export function useAlertScreen(
     try {
       const input = buildBusAlertInput(draft, kind, threshold);
       await prepare(input);
-      await saveAsync({ input, id: draft.id });
+      await saveAsync({ input, id: draft.id, name: draft.name });
       if (onSaved) onSaved();
       else setDraft(null);
     } catch (error) {
@@ -184,7 +185,7 @@ export function useAlertScreen(
 
   const edit = (alert: BusAlert) => {
     if (busy || remove.isPending) return;
-    setDraft(alert);
+    setDraft({ ...alert, name: useAlertNames.getState().names[alertNameKey('bus', alert.id)] });
     setThreshold(String(alert.thresholdMinutes));
   };
   return {

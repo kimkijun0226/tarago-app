@@ -1,3 +1,4 @@
+import { useAlertNames } from '@/shared/model/alert-names';
 /** @fileoverview 지하철 예약 알림의 Query 캐시와 저장·삭제 후 목록 동기화를 관리한다. */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,8 +32,12 @@ export function useSubwayAlertMutations() {
   /** 저장 성공 결과를 예약 목록에 우선 반영하고 서버 목록도 재조회하는 mutation이다. */
   const save = useMutation({
     onMutate: () => client.cancelQueries({ queryKey: ['subway-alerts'] }),
-    mutationFn: ({ input, id }: { input: SubwayAlertInput; id?: string }) =>
-      saveSubwayAlert(input, id),
+    // name이 있으면 저장된 알림 ID로 이 기기에 이름을 남긴다. undefined면 이름은 그대로 둔다.
+    mutationFn: async ({ input, id, name }: { input: SubwayAlertInput; id?: string; name?: string }) => {
+      const alert = await saveSubwayAlert(input, id);
+      if (name !== undefined) await useAlertNames.getState().setName('subway', alert.id, name);
+      return alert;
+    },
     onSuccess: async (alert) => {
       client.setQueryData<SubwayAlert[]>(['subway-alerts'], (current = []) =>
         current.some((a) => a.id === alert.id)
@@ -47,7 +52,10 @@ export function useSubwayAlertMutations() {
   /** 삭제 성공한 예약을 캐시에서도 제거한 뒤 서버 목록을 확인하는 mutation이다. */
   const remove = useMutation({
     onMutate: () => client.cancelQueries({ queryKey: ['subway-alerts'] }),
-    mutationFn: deleteSubwayAlert,
+    mutationFn: async (id: string) => {
+      await deleteSubwayAlert(id);
+      await useAlertNames.getState().setName('subway', id, undefined).catch(() => undefined);
+    },
     onSuccess: async (_, id) => {
       client.setQueryData<SubwayAlert[]>(['subway-alerts'], (current) =>
         (current ?? []).filter((a) => a.id !== id),

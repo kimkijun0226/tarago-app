@@ -104,7 +104,7 @@ function SubwaySavedCard({
   ...props
 }: { alert: SubwayAlert; kind: 'time' | 'location' } & Omit<
   ComponentProps<typeof SavedAlertCard>,
-  'routeName' | 'color' | 'place' | 'heading' | 'arrivalTime' | 'pausedToday' | 'transport' | 'todayControl'
+  'alertId' | 'routeName' | 'color' | 'place' | 'heading' | 'arrivalTime' | 'pausedToday' | 'transport' | 'todayControl'
 >) {
   const presentation = useSubwayAlertPresentation(alert);
   const lineName = alert.lineName ?? alert.lineId;
@@ -114,6 +114,7 @@ function SubwaySavedCard({
   return (
     <SavedAlertCard
       {...props}
+      alertId={alert.id}
       transport="subway"
       todayControl={
         <AlertTodayControl transport="subway" alert={alert} kind={kind} busy={props.busy} editing={props.editing} />

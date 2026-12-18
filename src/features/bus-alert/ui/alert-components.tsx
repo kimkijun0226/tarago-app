@@ -12,7 +12,10 @@ import { AlertIcon } from '@/shared/ui/vehicle-icon';
 import { ExpandingCard } from '@/shared/ui/expanding-card';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { alertConditions } from '../model/alert-conditions';
+import { TagSentence } from '@/shared/ui/tag-sentence';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAlertName } from '@/shared/model/alert-names';
+import { openAlertTarget } from '../model/open-alert-target';
 
 /** 활성 알림에 영향을 주는 오류를 공통 토스트와 동기화한다. */
 export function AlertNotice({
@@ -60,6 +63,7 @@ const spring = { damping: 18, stiffness: 320, reduceMotion: ReduceMotion.System 
 export function SavedAlertCard({
   editing = false,
   onLongPress,
+  alertId,
   routeName,
   color,
   place,
@@ -78,6 +82,8 @@ export function SavedAlertCard({
 }: {
   editing?: boolean;
   onLongPress?: () => void;
+  /** 기기에 저장한 이름을 찾고 지도에서 보기를 여는 데 쓴다. */
+  alertId: string;
   transport: 'bus' | 'subway';
   routeName: string;
   color?: string;
@@ -96,7 +102,10 @@ export function SavedAlertCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const open = expanded && !editing;
-  const title = `${routeName} ${place}`;
+  const name = useAlertName(transport, alertId);
+  const title = name ?? `${routeName} ${place}`;
+  // 이름을 붙이면 노선과 장소는 아랫줄로 내려 무엇의 알림인지 계속 알 수 있게 한다.
+  const subtitle = name ? [`${routeName} ${place}`, heading].filter(Boolean).join(' · ') : heading;
   const mode = conditions.length > 1 ? 'both' : (conditions[0]?.kind ?? 'time');
   const press = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
@@ -108,9 +117,22 @@ export function SavedAlertCard({
             open={open}
             details={
               <View style={s.savedDetails}>
-                {conditions.map(({ kind, text }) => <Text key={kind} lineBreakStrategyIOS="hangul-word" style={type.body}>{text}</Text>)}
+                {conditions.map(({ kind, parts }) => (
+                  <View key={kind} style={s.condition}>
+                    {conditions.length > 1 ? <Text style={type.small}>{kind === 'time' ? '예약 알림' : '위치 알림'}</Text> : null}
+                    <TagSentence parts={parts} />
+                  </View>
+                ))}
                 <View style={s.options}>
                   {todayControl}
+                  <Button
+                    variant="neutral"
+                    title="지도 보기"
+                    accessibilityLabel={`${title} 지도에서 보기`}
+                    disabled={busy}
+                    onPress={() => void openAlertTarget(transport, alertId, `card:${alertId}:${Date.now()}`)}
+                    style={s.savedAction}
+                  />
                   <Button
                     variant="neutral"
                     title="수정"
@@ -139,12 +161,16 @@ export function SavedAlertCard({
               <View style={s.savedLine}>
                 <AlertIcon transport={transport} kinds={conditions.map(({ kind }) => kind)} color={color} muted={!enabled} />
                 <View style={s.savedPlace}>
-                  <Text numberOfLines={1} style={[type.title, !enabled && s.off]}>
-                    {routeName}
-                    <Text style={[type.strong, !enabled && s.off]}>  {place}</Text>
-                  </Text>
+                  {name ? (
+                    <Text numberOfLines={1} style={[type.title, !enabled && s.off]}>{name}</Text>
+                  ) : (
+                    <Text numberOfLines={1} style={[type.title, !enabled && s.off]}>
+                      {routeName}
+                      <Text style={[type.strong, !enabled && s.off]}>  {place}</Text>
+                    </Text>
+                  )}
                   <Text numberOfLines={1} style={[type.body, !enabled && s.off]}>
-                    {enabled && pausedToday ? '오늘은 쉬어요' : heading}
+                    {enabled && pausedToday ? '오늘은 쉬어요' : subtitle}
                   </Text>
                 </View>
                 <View style={s.switchSpace} />
@@ -176,6 +202,7 @@ export function SavedAlertCard({
 
 const s = StyleSheet.create({
   options: { flexDirection: 'row', gap: space.s },
+  condition: { gap: space.s },
   savedSummary: { padding: space.m, gap: space.m },
   savedLine: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.m },
   savedPlace: { flex: 1 },

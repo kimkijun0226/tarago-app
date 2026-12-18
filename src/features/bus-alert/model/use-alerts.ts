@@ -1,3 +1,4 @@
+import { useAlertNames } from '@/shared/model/alert-names';
 /** @fileoverview TanStack Query가 알림 서버 상태를 소유하고 변경 성공 시 기기 사본과 쿼리 캐시를 동기화한다. */
 import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,7 +52,12 @@ export function useAlertMutations() {
   /** 서버 저장 성공을 기기 사본과 쿼리 캐시에 반영하는 변이다. */
   const save = useMutation({
     onMutate: cancel,
-    mutationFn: ({ input, id }: { input: BusAlertInput; id?: string }) => saveAlert(input, id),
+    // name이 있으면 저장된 알림 ID로 이 기기에 이름을 남긴다. undefined면 이름은 그대로 둔다.
+    mutationFn: async ({ input, id, name }: { input: BusAlertInput; id?: string; name?: string }) => {
+      const alert = await saveAlert(input, id);
+      if (name !== undefined) await useAlertNames.getState().setName('bus', alert.id, name);
+      return alert;
+    },
     onSuccess: (alert) =>
       updateCache((current) => current.some((a) => a.id === alert.id)
         ? current.map((a) => a.id === alert.id ? alert : a)
@@ -61,7 +67,10 @@ export function useAlertMutations() {
   /** 서버 삭제 성공을 기기 사본과 쿼리 캐시에 반영하는 변이다. */
   const remove = useMutation({
     onMutate: cancel,
-    mutationFn: deleteAlert,
+    mutationFn: async (id: string) => {
+      await deleteAlert(id);
+      await useAlertNames.getState().setName('bus', id, undefined).catch(() => undefined);
+    },
     onSuccess: (_, id) => updateCache((current) => current.filter((a) => a.id !== id)),
   });
   return { save, remove };

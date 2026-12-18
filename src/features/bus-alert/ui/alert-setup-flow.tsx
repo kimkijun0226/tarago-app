@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChoiceCard, ChoiceGrid, ChoiceTile } from '@/shared/ui/choice';
 import { round, space, tone, type } from '@/shared/ui/design';
 import { SetupHeader } from '@/shared/ui/setup-header';
+import { sentenceText, TagSentence, type SentencePart } from '@/shared/ui/tag-sentence';
 import { SetupPage, SetupPager } from '@/shared/ui/setup-pager';
 import { BottomBar, Button, IconButton } from '@/shared/ui/tds';
 import { describeDays } from '../model/alert-conditions';
@@ -11,6 +12,7 @@ import { WEEKDAYS, WEEKDAY_ORDER } from '../model/alert-form';
 import { readStages, stagesFor } from '../model/alert-stages';
 import type { VoiceProfile } from '../model/notification-voice';
 import { AlertTimeGrid } from './alert-time-grid';
+import { ALERT_NAME_MAX } from '@/shared/model/alert-names';
 import { AlertVoiceChoices, voiceName } from './alert-voice-choices';
 
 /** 버스·지하철 초안이 함께 갖는 값. */
@@ -26,6 +28,8 @@ export type AlertSettings = {
   voiceEnabled?: boolean;
   voiceProfile?: VoiceProfile;
   showVehicleNumber?: boolean;
+  /** 기기에만 저장하는 알림 이름. 비어 있으면 기본 이름을 쓴다. */
+  name?: string;
 };
 
 /** 변수 하나. 새 알림에서는 질문 화면이 되고, 확인 화면에서는 카드가 된다. */
@@ -66,6 +70,7 @@ export function AlertSetupFlow({
   transport,
   target,
   place,
+  defaultName,
   settings,
   scheduled,
   proximity,
@@ -86,6 +91,8 @@ export function AlertSetupFlow({
   target: string;
   /** '유한대학교 정류장'처럼 부르는 이름. */
   place: string;
+  /** 이름을 정하지 않았을 때 목록에 보이는 이름. */
+  defaultName: string;
   settings: AlertSettings;
   scheduled: boolean;
   proximity: boolean;
@@ -118,6 +125,26 @@ export function AlertSetupFlow({
   const custom = `${(settings.notificationStages ?? []).filter(Boolean).join('·')}분 전`;
 
   const questions: AlertQuestion[] = [
+    {
+      key: 'name',
+      label: '이름',
+      value: settings.name || defaultName,
+      icon: { ios: 'pencil', android: 'edit' },
+      cardOnly: true,
+      page: ({ eyebrow, answer }) => (
+        <NamePage
+          eyebrow={eyebrow}
+          value={settings.name ?? ''}
+          placeholder={defaultName}
+          disabled={busy}
+          onSelect={(name) => {
+            // 빈 문자열은 저장할 때 기본 이름으로 되돌리라는 뜻이다.
+            onChange({ name });
+            answer();
+          }}
+        />
+      ),
+    },
     ...extra,
     {
       key: 'days',
@@ -358,13 +385,22 @@ export function AlertSetupFlow({
 
   const lead = minutes === 60 ? '1시간' : `${threshold}분`;
   const day = describeDays(settings.days);
-  const sentences = [
-    ...(scheduled ? [
-      `${day} ${settings.startTime}부터 ${settings.endTime}까지, ${vehicle} 오기 ${
-        stages.custom ? custom : stages.interval && minutes > 5 ? `${lead} 전부터 ${stages.interval}분마다` : `${lead} 전에 한 번`
-      }${stages.urgent && !stages.custom ? `, 마지막 ${Math.min(5, minutes)}분은 1분마다` : ''} 알려드려요.`,
-    ] : []),
-    ...(proximity ? [`${day} ${place} ${settings.radius ?? 200}m 안에 있으면 ${repeat ? `${repeat}분마다 반복해서` : '한 번'} 알려드려요.`] : []),
+  const sentences: SentencePart[][] = [
+    ...(scheduled ? [[
+      { tag: day }, ' ', { tag: settings.startTime }, '부터 ', { tag: settings.endTime }, `까지, ${vehicle} 오기 `,
+      ...(stages.custom
+        ? [{ tag: custom }, '에']
+        : stages.interval && minutes > 5
+          ? [{ tag: `${lead} 전` }, '부터 ', { tag: `${stages.interval}분마다` }]
+          : [{ tag: `${lead} 전` }, '에 ', { tag: '한 번' }]),
+      ...(stages.urgent && !stages.custom ? [', 마지막 ', { tag: `${Math.min(5, minutes)}분` }, '은 ', { tag: '1분마다' }] : []),
+      ' 알려드려요.',
+    ] satisfies SentencePart[]] : []),
+    ...(proximity ? [[
+      { tag: day }, ` ${place} `, { tag: `${settings.radius ?? 200}m` }, ' 안에 있으면 ',
+      ...(repeat ? [{ tag: `${repeat}분마다` }, ' 반복해서'] : [{ tag: '한 번' }]),
+      ' 알려드려요.',
+    ] satisfies SentencePart[]] : []),
   ];
 
   return (
@@ -408,7 +444,7 @@ export function AlertSetupFlow({
               }
             >
               <View style={s.summary}>
-                {sentences.map((text) => <Text key={text} lineBreakStrategyIOS="hangul-word" style={s.sentence}>{text}</Text>)}
+                {sentences.map((parts) => <TagSentence key={sentenceText(parts)} parts={parts} tinted />)}
               </View>
               <ChoiceGrid columns={2}>
                 {questions.map((item) => (
@@ -436,6 +472,54 @@ export function AlertSetupFlow({
         }}
       </SetupPager>
     </View>
+  );
+}
+
+const NAME_SUGGESTIONS = ['출근길', '퇴근길', '등굣길', '집 가는 길'];
+
+/** 목록에 보일 이름. 추천 이름은 누르면 바로 정해지고, 직접 적을 때만 버튼을 쓴다. */
+function NamePage({ eyebrow, value, placeholder, disabled, onSelect }: {
+  eyebrow: string;
+  value: string;
+  placeholder: string;
+  disabled: boolean;
+  onSelect: (name: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  const name = text.trim();
+  return (
+    <SetupPage
+      eyebrow={eyebrow}
+      title="어떤 이름으로 부를까요?"
+      description="알림 목록에 이 이름으로 보여요. 비워 두면 기본 이름을 써요."
+    >
+      <TextInput
+        accessibilityLabel="알림 이름"
+        value={text}
+        placeholder={placeholder}
+        placeholderTextColor={tone.muted}
+        editable={!disabled}
+        maxLength={ALERT_NAME_MAX}
+        returnKeyType="done"
+        clearButtonMode="while-editing"
+        onChangeText={setText}
+        onSubmitEditing={() => onSelect(name)}
+        style={s.nameInput}
+      />
+      {/* 적는 동안 키보드에 가리지 않도록 버튼을 입력칸 바로 아래에 둔다. */}
+      <Button
+        title={name ? `'${name}'(으)로 정하기` : '기본 이름 쓰기'}
+        disabled={disabled}
+        onPress={() => onSelect(name)}
+        style={s.nameButton}
+      />
+      <Text style={type.body}>추천 이름</Text>
+      <ChoiceGrid columns={2}>
+        {NAME_SUGGESTIONS.map((label) => (
+          <ChoiceTile key={label} label={label} selected={value === label} disabled={disabled} onPress={() => onSelect(label)} />
+        ))}
+      </ChoiceGrid>
+    </SetupPage>
   );
 }
 
@@ -548,7 +632,6 @@ function LeadPage({ eyebrow, title, minutes, disabled, onSelect }: {
 const s = StyleSheet.create({
   flow: { flex: 1, minHeight: 0 },
   summary: { padding: space.m, gap: space.s, borderRadius: round.card, backgroundColor: tone.accentWell },
-  sentence: { ...type.strong, color: tone.accentText },
   variable: { flexGrow: 1, minHeight: 96, padding: space.m, gap: space.s, borderRadius: round.card, backgroundColor: tone.card },
   pressed: { backgroundColor: tone.pressed },
   label: { flexDirection: 'row', alignItems: 'center', gap: space.s },
@@ -557,4 +640,6 @@ const s = StyleSheet.create({
   section: { marginTop: space.m, gap: space.s },
   custom: { flexDirection: 'row', alignItems: 'center' },
   input: { ...type.number, lineHeight: undefined, width: 80, height: 56, textAlign: 'center', borderRadius: round.control, backgroundColor: tone.card },
+  nameButton: { marginBottom: space.l },
+  nameInput: { ...type.title, lineHeight: undefined, height: 56, paddingHorizontal: space.m, borderRadius: round.control, backgroundColor: tone.card },
 });

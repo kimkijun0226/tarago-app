@@ -1,3 +1,4 @@
+import { alertNameKey, useAlertNames } from '@/shared/model/alert-names';
 import { showAlertError } from '@/features/bus-alert/model/alert-error-dialog';
 import { getSubwayMapStations } from '../api/get-subway-station';
 import { useRef, useState } from 'react';
@@ -18,7 +19,8 @@ import { subwayDirectionPresentation } from './subway-direction';
 import { buildSubwayAlertInput } from './subway-alert-form';
 import type { SubwayAlert, SubwayAlertInput } from './subway-alert';
 
-export type SubwayAlertDraft = SubwayAlertInput & { id?: string };
+/** name은 기기에만 저장하는 알림 이름이며 서버로 보내지 않는다. */
+export type SubwayAlertDraft = SubwayAlertInput & { id?: string; name?: string };
 
 /** 지하철 예약의 초안·권한·저장 흐름을 화면 표시와 분리한다. */
 export function useSubwayAlertScreen(
@@ -96,9 +98,11 @@ export function useSubwayAlertScreen(
         live?.arrivals ?? [],
         timetable?.directions,
       );
+      const { name, ...rest } = input;
       await save.mutateAsync({
+        name,
         input: {
-          ...input,
+          ...rest,
           ...(!input.nextStationName && labels.nextStationName
             ? { nextStationName: labels.nextStationName }
             : {}),
@@ -201,7 +205,7 @@ export function useSubwayAlertScreen(
       (kind === 'time' ? a.scheduledEnabled !== false : a.proximityEnabled),
   );
   const edit = (alert: SubwayAlert) => {
-    setDraft(alert);
+    setDraft({ ...alert, name: useAlertNames.getState().names[alertNameKey('subway', alert.id)] });
     setThreshold(String(alert.thresholdMinutes));
   };
   return {

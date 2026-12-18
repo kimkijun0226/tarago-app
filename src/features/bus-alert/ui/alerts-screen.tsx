@@ -353,7 +353,7 @@ export function AlertsScreenContent({
   };
   const editor = (
     <EdgeBack enabled={!stackEditor && !busy && firstPage} onBack={closeEditor} revealBehind={!stackEditor} background={tone.page}>
-      <SafeAreaView style={styles.page} edges={{ top: true, left: true, right: true, bottom: true }}>
+      <SafeAreaView style={styles.editorPage} edges={{ top: true, left: true, right: true, bottom: true }}>
         {!editing ? (
           <>
             <SetupHeader
@@ -482,6 +482,7 @@ function BusSavedCard({ alert, kind, ...props }: { alert: BusAlert; kind: 'time'
   return (
     <SavedAlertCard
       {...props}
+      alertId={alert.id}
       transport="bus"
       routeName={alert.busNumber}
       color={getBusRouteBadge(rows?.[0]?.routeType ?? '')?.color}
@@ -499,7 +500,8 @@ function BusSavedCard({ alert, kind, ...props }: { alert: BusAlert; kind: 'time'
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  page: { flex: 1, backgroundColor: tone.page },
+  page: { flex: 1, backgroundColor: tone.canvas },
+  editorPage: { flex: 1, backgroundColor: tone.page },
   header: { paddingHorizontal: space.m },
   actions: { flexDirection: 'row' },
   content: { flexGrow: 1, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },

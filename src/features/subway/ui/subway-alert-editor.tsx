@@ -3,7 +3,7 @@ import { ListSkeleton } from '@/shared/ui/loading-skeleton';
 import { SetupPage } from '@/shared/ui/setup-pager';
 import { Button } from '@/shared/ui/tds';
 import { AlertSetupFlow, type AlertFlowProps, type AlertQuestion } from '@/features/bus-alert/ui/alert-setup-flow';
-import { destinationLabel, hasSubwayExpress, stationLabel, subwayAlertOptions } from '../model/subway-direction';
+import { destinationLabel, hasSubwayExpress, stationLabel, subwayAlertOptions, trainTypeLabel } from '../model/subway-direction';
 import { useSubwayAlertPresentation } from '../model/use-subway-alert-presentation';
 import type { SubwayAlertDraft } from '../model/use-subway-alert-screen';
 import { useSubwayArrivals } from '../model/use-subway-arrivals';
@@ -43,7 +43,7 @@ export function SubwayAlertEditor({ draft, setDraft, threshold, setThreshold, ..
   const names = draft.destinations ?? (draft.destination ? [draft.destination] : []);
   const trains = names.length
     ? `${destinationLabel(names[0])}${names.length > 1 ? ` 외 ${names.length - 1}곳` : ''}`
-    : draft.expressOnly ? '급행만' : '모든 열차';
+    : '모든 열차';
   const extra: AlertQuestion[] = [
     {
       key: 'direction',
@@ -60,7 +60,7 @@ export function SubwayAlertEditor({ draft, setDraft, threshold, setThreshold, ..
             value={draft.direction}
             disabled={flow.busy}
             onSelect={(target) => {
-              change({ expressOnly: undefined, destinations: undefined, ...target });
+              change({ expressOnly: undefined, localOnly: undefined, destinations: undefined, ...target });
               answer();
             }}
           />
@@ -71,7 +71,7 @@ export function SubwayAlertEditor({ draft, setDraft, threshold, setThreshold, ..
     ...(draft.direction === 'all' ? [] : [{
       key: 'train',
       label: '열차',
-      value: names.length && draft.expressOnly ? `${trains} 급행` : trains,
+      value: [trainTypeLabel(draft), trains].filter(Boolean).join(' · ').replace('만 · 모든 열차', '만'),
       icon: { ios: 'tram', android: 'train' },
       page: ({ eyebrow, answered, answer }) => (
         <SubwayTrainPage
@@ -97,6 +97,7 @@ export function SubwayAlertEditor({ draft, setDraft, threshold, setThreshold, ..
       transport="subway"
       target={`${name} · ${draft.lineName ?? draft.lineId}`}
       place={name}
+      defaultName={`${draft.lineName ?? draft.lineId} ${name}`}
       settings={draft}
       scheduled={draft.scheduledEnabled !== false}
       proximity={Boolean(draft.proximityEnabled)}

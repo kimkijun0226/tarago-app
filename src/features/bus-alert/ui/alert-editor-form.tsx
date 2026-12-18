@@ -16,6 +16,7 @@ export function AlertEditorForm({ draft, setDraft, kind, threshold, setThreshold
       transport="bus"
       target={`${draft.busNumber}번 · ${draft.stop.name}`}
       place={`${draft.stop.name} 정류장`}
+      defaultName={`${draft.busNumber} ${draft.stop.name}`}
       settings={draft}
       scheduled={draft.scheduledEnabled ?? kind === 'time'}
       proximity={draft.proximityEnabled ?? kind === 'location'}

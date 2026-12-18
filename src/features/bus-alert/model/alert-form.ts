@@ -13,7 +13,8 @@ export function resolveAlertKind(
   return fallback;
 }
 
-export type AlertDraft = BusAlertInput & { id?: string; stop: AlertStop; busNumber: string };
+/** name은 기기에만 저장하는 알림 이름이며 서버로 보내지 않는다. */
+export type AlertDraft = BusAlertInput & { id?: string; stop: AlertStop; busNumber: string; name?: string };
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -107,8 +108,9 @@ export function buildBusAlertInput(
   const schedule = scheduledEnabled
     ? validateSchedule(draft, threshold, draft.notificationStages)
     : locationSchedule(draft);
+  const { name: _name, ...rest } = draft;
   return {
-    ...draft,
+    ...rest,
     voiceProfile: draft.voiceProfile ?? 'clear-young',
     ...schedule,
     scheduledEnabled,
