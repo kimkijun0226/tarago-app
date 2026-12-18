@@ -1,0 +1,10 @@
+appId: com.anonymous.tarago
+---
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: "report/${NAME}"
+- runScript:
+    file: ../audit.js
+    env:
+      SCOPE: ${SCOPE}
+      NAME: ${NAME}

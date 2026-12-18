@@ -1,0 +1,56 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "버스 알림 생성"
+- tapOn: "버스 위치 알림 설정하기"
+- extendedWaitUntil:
+    visible: "어느 정류소에서 타나요\\?.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "판교역남편.*"
+    timeout: 15000
+- tapOn: "판교역남편.*"
+- extendedWaitUntil:
+    visible: "어떤 버스를 타나요\\?"
+    timeout: 15000
+- tapOn:
+    text: ".*번,.*|.*번 .*방면.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "무슨 요일에.*"
+    timeout: 15000
+- tapOn: "매일.*"
+- extendedWaitUntil:
+    visible: "얼마나 가까워지면.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 02-radius }
+- tapOn: "300m 안.*"
+- extendedWaitUntil:
+    visible: "근처에 있는 동안.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 02-again }
+- tapOn: "3분마다"
+- extendedWaitUntil:
+    visible: "목소리로도.*"
+    timeout: 15000
+- tapOn: "음성 없이.*"
+- extendedWaitUntil:
+    visible: "차량번호도.*"
+    timeout: 15000
+- tapOn: "괜찮아요"
+- extendedWaitUntil:
+    visible: "거리 300m 안, 바꾸기"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 02-review }
+- runFlow:
+    file: _save.yaml
+    env:
+      EXPECT: '{"method":"POST","scheduledEnabled":false,"proximityEnabled":true,"radius":300,"repeatMinutes":3,"days":[0,1,2,3,4,5,6]}'

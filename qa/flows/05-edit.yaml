@@ -1,0 +1,47 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "390 판교역남편 예약 알림"
+- extendedWaitUntil:
+    visible: "390 판교역남편 예약 알림 수정"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: BusAlertsPanel, NAME: 05-expanded }
+- tapOn: "390 판교역남편 예약 알림 수정"
+- extendedWaitUntil:
+    visible: "무엇을 바꿀까요\\?"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "첫 알림 10분 전, 바꾸기"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 05-review }
+- tapOn: "요일 평일, 바꾸기"
+- extendedWaitUntil:
+    visible: "무슨 요일에.*"
+    timeout: 15000
+- tapOn: "매일.*"
+- extendedWaitUntil:
+    visible: "요일 매일, 바꾸기"
+    timeout: 15000
+- tapOn: "첫 알림 10분 전, 바꾸기"
+- extendedWaitUntil:
+    visible: "버스가 오기.*"
+    timeout: 15000
+- tapOn: "알림 시작, 1분에서 60분 전"
+- inputText: "12"
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 05-custom }
+- tapOn: "12분 전 선택"
+- extendedWaitUntil:
+    visible: "첫 알림 12분 전, 바꾸기"
+    timeout: 15000
+- runFlow:
+    file: _save.yaml
+    env:
+      EXPECT: '{"method":"PUT","days":[0,1,2,3,4,5,6],"thresholdMinutes":12,"notificationStages":[12,7,2],"startTime":"07:00","endTime":"23:30"}'

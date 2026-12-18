@@ -1,0 +1,15 @@
+appId: com.anonymous.tarago
+---
+- evalScript: ${http.get('http://localhost:4010/__qa/reset')}
+- setLocation:
+    latitude: 37.39385
+    longitude: 127.1115
+- launchApp:
+    stopApp: true
+    permissions:
+      location: always
+- extendedWaitUntil:
+    visible: "알림"
+    timeout: 60000
+- runScript: ../guard.js
+- tapOn: "${TAB}"

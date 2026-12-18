@@ -1,0 +1,52 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "390 판교역남편 전체 알림 활성화"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "390 판교역남편 예약 알림 꺼짐"
+    timeout: 15000
+- tapOn: "지하철"
+- extendedWaitUntil:
+    visible: "7호선 온수역.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: SubwayAlertsPanel, NAME: 10-subway }
+- tapOn: "7호선 온수역.* 알림"
+- tapOn: "7호선 온수역.*수정"
+- extendedWaitUntil:
+    visible: "무엇을 바꿀까요\\?"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 10-subway-edit }
+- tapOn: "방면 .*, 바꾸기"
+- extendedWaitUntil:
+    visible: "어느 방면으로.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: ".*역 방면.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 10-direction }
+- tapOn: "뒤로가기"
+- tapOn: "뒤로가기"
+- tapOn: ".*알림 내역 보기"
+- extendedWaitUntil:
+    visible: "390번 버스.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: NotificationHistoryScreen, NAME: 10-history }
+- tapOn: "알림 내역 닫기"
+- tapOn: "의견 보내기"
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: FeedbackScreen, NAME: 10-feedback }
+- tapOn: "지도"
+- waitForAnimationToEnd
+- takeScreenshot: report/10-map

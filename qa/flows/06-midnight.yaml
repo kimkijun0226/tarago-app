@@ -1,0 +1,44 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "375 판교역남편 예약 알림.*"
+# 목록 길이는 도착 정보에 따라 달라진다. 끝까지 내리면 짧은 목록에서도 버튼이 탭바 위에 온다.
+- scroll
+- extendedWaitUntil:
+    visible: "375 판교역남편 예약 알림 수정"
+    timeout: 15000
+- tapOn: "375 판교역남편 예약 알림 수정"
+- extendedWaitUntil:
+    visible: "종료 시간 02:00, 바꾸기"
+    timeout: 15000
+- tapOn: "시작 시간 23:00, 바꾸기"
+- extendedWaitUntil:
+    visible: "23시 몇 분부터.*"
+    timeout: 15000
+- tapOn: "55분"
+- extendedWaitUntil:
+    visible: "시작 시간 23:55, 바꾸기"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "종료 시간 23:59, 바꾸기"
+    timeout: 15000
+- tapOn: "종료 시간 23:59, 바꾸기"
+- extendedWaitUntil:
+    visible: "몇 시까지 받을까요.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "23:59.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 06-end }
+- tapOn: "23:59.*"
+- extendedWaitUntil:
+    visible: "무엇을 바꿀까요\\?"
+    timeout: 15000
+- runFlow:
+    file: _save.yaml
+    env:
+      EXPECT: '{"method":"PUT","startTime":"23:55","endTime":"23:59"}'

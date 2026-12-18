@@ -1,0 +1,41 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 즐겨찾기 }
+- extendedWaitUntil:
+    visible: ".*즐겨찾기 추가"
+    timeout: 15000
+- evalScript: ${http.get('http://localhost:4010/__qa/clear-favorites')}
+- extendedWaitUntil:
+    notVisible: "380번? 판교역남편 상세 보기"
+    timeout: 8000
+- tapOn:
+    text: ".*즐겨찾기 추가"
+    index: 0
+- extendedWaitUntil:
+    visible: "무엇을 자주 타나요\\?"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: WidgetAddScreen, NAME: 08-transport }
+- tapOn: "버스,.*|버스 정류소.*"
+- extendedWaitUntil:
+    visible: "어느 정류소에서.*"
+    timeout: 15000
+- tapOn: "판교역남편.*"
+- extendedWaitUntil:
+    visible: "어떤 버스를 타나요\\?"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertMapPicker, NAME: 08-bus }
+- tapOn:
+    text: ".*번,.*|.*번 .*방면.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "380번? 판교역남편 상세 보기"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: FavoritesGrid, NAME: 08-list }

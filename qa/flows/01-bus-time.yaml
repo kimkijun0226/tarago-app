@@ -1,0 +1,144 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "버스 알림 생성"
+- extendedWaitUntil:
+    visible: "버스 예약 알림 설정하기"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "지하철 위치 알림 설정하기"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertKindSelector, NAME: 01-kind }
+- tapOn: "버스 예약 알림 설정하기"
+- extendedWaitUntil:
+    visible: "어느 정류소에서 타나요\\?.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "판교역남편.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertMapPicker, NAME: 01-stop }
+- tapOn: "판교역남편.*"
+- extendedWaitUntil:
+    visible: "어떤 버스를 타나요\\?"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "390번.*|.*번,.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertMapPicker, NAME: 01-bus }
+- tapOn:
+    text: ".*번,.*|.*번 .*방면.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "무슨 요일에 받을까요\\?"
+    timeout: 15000
+- assertNotVisible: "다음"
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-days }
+- tapOn: "월요일"
+- tapOn: "수요일"
+- extendedWaitUntil:
+    visible: "월·수 선택"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-days-picked }
+- tapOn: "월·수 선택"
+- extendedWaitUntil:
+    visible: "몇 시부터 받을까요\\?"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-start }
+- tapOn: "21시"
+- extendedWaitUntil:
+    visible: "21시 몇 분부터 받을까요\\?"
+    timeout: 15000
+- tapOn: "30분"
+- extendedWaitUntil:
+    visible: "몇 시까지 받을까요\\?"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "22:30.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-end }
+- assertVisible:
+    text: "20시"
+    enabled: false
+- assertVisible:
+    text: "22시"
+    enabled: true
+- assertNotVisible: "24시"
+- tapOn: "23:59.*"
+- extendedWaitUntil:
+    visible: "버스가 오기 몇 분 전부터.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-lead }
+- tapOn: "10분 전"
+- extendedWaitUntil:
+    visible: "10분 전부터 얼마나 자주.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-repeat }
+- tapOn: "5분마다.*"
+- extendedWaitUntil:
+    visible: "도착 직전에는.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-urgent }
+- tapOn: "괜찮아요.*"
+- extendedWaitUntil:
+    visible: "목소리로도.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-voice }
+- tapOn: "음성 없이.*"
+- extendedWaitUntil:
+    visible: "차량번호도.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-plate }
+- tapOn: "보여주세요.*"
+- extendedWaitUntil:
+    visible: "이대로 알려드릴까요\\?"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "시작 시간 21:30, 바꾸기"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "종료 시간 23:59, 바꾸기"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 01-review }
+- tapOn: "반복 5분마다, 바꾸기"
+- extendedWaitUntil:
+    visible: "10분 전부터 얼마나 자주.*"
+    timeout: 15000
+- tapOn: "한 번만.*"
+- extendedWaitUntil:
+    visible: "반복 한 번만, 바꾸기"
+    timeout: 15000
+- runFlow:
+    file: _save.yaml
+    env:
+      EXPECT: '{"method":"POST","transport":"bus","days":[1,3],"startTime":"21:30","endTime":"23:59","thresholdMinutes":10,"notificationStages":[10],"showVehicleNumber":true,"voiceEnabled":false}'
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: BusAlertsPanel, NAME: 01-list }

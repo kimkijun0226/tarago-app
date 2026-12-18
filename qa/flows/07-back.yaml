@@ -1,0 +1,69 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "버스 알림 생성"
+- tapOn: "버스 예약 알림 설정하기"
+- extendedWaitUntil:
+    visible: "어느 정류소에서 타나요\\?.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "판교역남편.*"
+    timeout: 15000
+- tapOn: "판교역남편.*"
+- extendedWaitUntil:
+    visible: "어떤 버스를 타나요\\?"
+    timeout: 15000
+- tapOn: "정류소 다시 선택"
+- extendedWaitUntil:
+    visible: "어느 정류소에서 타나요\\?.*"
+    timeout: 15000
+- tapOn: "판교역남편.*"
+- extendedWaitUntil:
+    visible: "어떤 버스를 타나요\\?"
+    timeout: 15000
+- tapOn:
+    text: ".*번,.*|.*번 .*방면.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "무슨 요일에.*"
+    timeout: 15000
+- tapOn: "매일.*"
+- extendedWaitUntil:
+    visible: "몇 시부터.*"
+    timeout: 15000
+- tapOn: "8시"
+- tapOn: "0분"
+- extendedWaitUntil:
+    visible: "몇 시까지.*"
+    timeout: 15000
+- swipe:
+    start: "25%, 70%"
+    end: "90%, 70%"
+    duration: 300
+- extendedWaitUntil:
+    visible: "8시 몇 분부터.*"
+    timeout: 15000
+- tapOn: "뒤로가기"
+- extendedWaitUntil:
+    visible: "무슨 요일에.*"
+    timeout: 15000
+- swipe:
+    start: "15%, 60%"
+    end: "90%, 60%"
+    duration: 300
+- extendedWaitUntil:
+    visible: "어떤 버스를 타나요\\?"
+    timeout: 15000
+- tapOn: "정류소 다시 선택"
+- extendedWaitUntil:
+    visible: "어느 정류소에서.*"
+    timeout: 15000
+- tapOn: "알림 설정으로 돌아가기"
+- extendedWaitUntil:
+    visible: ".*알림 내역 보기|버스 예약 알림 설정하기"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertsScreenContent, NAME: 07-end }

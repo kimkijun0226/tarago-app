@@ -1,0 +1,84 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "버스 알림 생성"
+- tapOn: "지하철 예약 알림 설정하기"
+- extendedWaitUntil:
+    visible: "어느 역에서 타나요\\?.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "판교역.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertMapPicker, NAME: 03-station }
+- tapOn: "판교역.*"
+- extendedWaitUntil:
+    visible: "몇 호선을 타나요\\?"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "신분당선"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertMapPicker, NAME: 03-line }
+- tapOn: "신분당선"
+- extendedWaitUntil:
+    visible: "어느 방면으로 가나요\\?"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: ".*역 방면.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertMapPicker, NAME: 03-direction }
+- tapOn:
+    text: ".*역 방면.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "어떤 열차를 볼까요\\?"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "모든 열차.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 03-train }
+- tapOn: "모든 열차.*"
+- extendedWaitUntil:
+    visible: "무슨 요일에.*"
+    timeout: 15000
+- tapOn: "평일.*"
+- extendedWaitUntil:
+    visible: "몇 시부터.*"
+    timeout: 15000
+- tapOn: "7시"
+- tapOn: "0분"
+- extendedWaitUntil:
+    visible: "몇 시까지.*"
+    timeout: 15000
+- tapOn: "08:00.*"
+- extendedWaitUntil:
+    visible: "열차가 오기 몇 분 전부터.*"
+    timeout: 15000
+- tapOn: "5분 전"
+- extendedWaitUntil:
+    visible: "도착 직전에는.*"
+    timeout: 15000
+- tapOn: "1분마다 알려주세요.*"
+- extendedWaitUntil:
+    visible: "목소리로도.*"
+    timeout: 15000
+- tapOn: "음성 없이.*"
+- extendedWaitUntil:
+    visible: "이대로 알려드릴까요\\?"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 03-review }
+- runFlow:
+    file: _save.yaml
+    env:
+      EXPECT: '{"method":"POST","transport":"subway","stationName":"판교","startTime":"07:00","endTime":"08:00","thresholdMinutes":5,"notificationStages":[5,4,3,2,1,0],"days":[1,2,3,4,5]}'

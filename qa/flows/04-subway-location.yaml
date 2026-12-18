@@ -1,0 +1,51 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "버스 알림 생성"
+- tapOn: "지하철 위치 알림 설정하기"
+- extendedWaitUntil:
+    visible: "판교역.*"
+    timeout: 15000
+- tapOn: "판교역.*"
+- extendedWaitUntil:
+    visible: "신분당선"
+    timeout: 15000
+- tapOn: "신분당선"
+- extendedWaitUntil:
+    visible: ".*역 방면.*"
+    timeout: 15000
+- tapOn:
+    text: ".*역 방면.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "모든 열차.*"
+    timeout: 15000
+- tapOn: "모든 열차.*"
+- extendedWaitUntil:
+    visible: "무슨 요일에.*"
+    timeout: 15000
+- tapOn: "주말.*"
+- extendedWaitUntil:
+    visible: "얼마나 가까워지면.*"
+    timeout: 15000
+- tapOn: "100m 안.*"
+- extendedWaitUntil:
+    visible: "근처에 있는 동안.*"
+    timeout: 15000
+- tapOn: "한 번만"
+- extendedWaitUntil:
+    visible: "목소리로도.*"
+    timeout: 15000
+- tapOn: "음성 없이.*"
+- extendedWaitUntil:
+    visible: "이대로 알려드릴까요\\?"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 04-review }
+- runFlow:
+    file: _save.yaml
+    env:
+      EXPECT: '{"method":"POST","transport":"subway","proximityEnabled":true,"scheduledEnabled":false,"radius":100,"repeatMinutes":0,"days":[0,6]}'

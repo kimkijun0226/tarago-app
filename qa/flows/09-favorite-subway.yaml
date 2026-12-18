@@ -1,0 +1,46 @@
+appId: com.anonymous.tarago
+---
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 즐겨찾기 }
+- evalScript: ${http.get('http://localhost:4010/__qa/clear-favorites')}
+- extendedWaitUntil:
+    notVisible: "신분당선 판교역? 상세 보기"
+    timeout: 8000
+- tapOn:
+    text: ".*즐겨찾기 추가"
+    index: 0
+- extendedWaitUntil:
+    visible: "무엇을 자주 타나요\\?"
+    timeout: 15000
+- tapOn: "지하철,.*|지하철 역과.*"
+- extendedWaitUntil:
+    visible: "판교역.*"
+    timeout: 15000
+- tapOn: "판교역.*"
+- extendedWaitUntil:
+    visible: "몇 호선.*"
+    timeout: 15000
+- tapOn: "신분당선"
+- extendedWaitUntil:
+    visible: "어느 방면으로.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: ".*역 방면.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: WidgetDirectionScreen, NAME: 09-direction }
+- tapOn:
+    text: ".*역 방면.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "모든 열차.*"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: WidgetDirectionScreen, NAME: 09-train }
+- tapOn: "모든 열차.*"
+- extendedWaitUntil:
+    visible: "신분당선 판교역? 상세 보기"
+    timeout: 15000

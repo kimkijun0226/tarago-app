@@ -1,0 +1,13 @@
+appId: com.anonymous.tarago
+---
+- tapOn: "알림 저장|변경 사항 저장"
+- tapOn:
+    text: "허용|Allow"
+    optional: true
+- extendedWaitUntil:
+    visible: ".*알림 내역 보기"
+    timeout: 20000
+- runScript:
+    file: ../saved.js
+    env:
+      EXPECT: ${EXPECT}
