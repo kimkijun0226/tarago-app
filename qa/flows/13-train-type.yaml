@@ -1,6 +1,6 @@
 appId: com.anonymous.tarago
 ---
-# 급행이 다니는 노선에서는 일반·급행을 함께 고를 수 있고, 하나만 고르면 그 종류만 받는다.
+# 급행이 다니는 노선에서는 모든 열차·급행만·일반만·원하는 행만 중에 고른다. 일반만을 누르면 바로 저장 값이 된다.
 - runFlow:
     file: _open.yaml
     env: { TAB: 알림 }
@@ -15,13 +15,12 @@ appId: com.anonymous.tarago
     timeout: 15000
 - tapOn: "열차 .*, 바꾸기"
 - extendedWaitUntil:
-    visible: "급행 열차"
+    visible: "급행만.*"
     timeout: 20000
 - runFlow:
     file: _check.yaml
     env: { SCOPE: AlertSetupFlow, NAME: 13-train }
-- tapOn: "급행 열차"
-- tapOn: "일반 · .* 선택"
+- tapOn: "일반만.*"
 - extendedWaitUntil:
     visible: "열차 일반만.*, 바꾸기"
     timeout: 15000

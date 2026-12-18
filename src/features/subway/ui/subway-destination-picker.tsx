@@ -48,9 +48,18 @@ const namesOf = (target?: SubwayTarget) =>
 
 type TrainChoice = Pick<SubwayTarget, 'expressOnly' | 'localOnly' | 'destinations'>;
 
+type TrainMode = 'all' | 'express' | 'local' | 'custom';
+
+const modeOf = (value?: SubwayTarget): TrainMode | undefined => {
+  if (!value) return undefined;
+  if (namesOf(value)?.length) return 'custom';
+  return value.expressOnly ? 'express' : value.localOnly ? 'local' : 'all';
+};
+
 /**
- * 고른 방면으로 가는 열차를 정한다. 일반·급행과 행선지를 함께 골라 담고 버튼으로 정한다.
- * 급행도 없고 행선지도 하나뿐이면 고를 것이 없으므로 '모든 열차'를 누르면 바로 넘어간다.
+ * 고른 방면으로 가는 열차를 정한다. 모든 열차·급행만·일반만은 누르면 바로 답이 되고,
+ * '원하는 행만'은 아래에 열차 종류와 행선지를 담는 칸을 열어 버튼으로 정한다.
+ * 급행이 없으면 종류 선택을, 행선지가 하나뿐이면 원하는 행 선택을 보이지 않는다.
  */
 export function SubwayTrainPage({ eyebrow, status, options, direction, value, express, disabled = false, onSelect }: {
   eyebrow?: string;
@@ -66,30 +75,22 @@ export function SubwayTrainPage({ eyebrow, status, options, direction, value, ex
 }) {
   const trains = options.filter((option) => option.direction === direction && option.destination);
   const same = (a: string, b: string) => subwayDestinationKey(a) === subwayDestinationKey(b);
+  const saved = modeOf(value);
+  const [mode, setMode] = useState<TrainMode | undefined>(saved);
   const [picked, setPicked] = useState<string[]>(namesOf(value) ?? []);
   const [local, setLocal] = useState(!value?.expressOnly);
   const [fast, setFast] = useState(!value?.localOnly);
   const showTypes = express || Boolean(value?.expressOnly || value?.localOnly);
-  const showDestinations = trains.length > 1;
+  const showCustom = trains.length > 1;
 
-  if (!showTypes && !showDestinations)
-    return (
-      <SetupPage eyebrow={eyebrow} title="어떤 열차를 볼까요?">
-        <ChoiceCard
-          label="모든 열차"
-          description="이 방면으로 가는 열차 전체"
-          selected={Boolean(value)}
-          disabled={disabled}
-          onPress={() => onSelect({ expressOnly: undefined, localOnly: undefined, destinations: undefined })}
-        />
-        {status}
-      </SetupPage>
-    );
-
-  // 모두 담으면 나중에 생기는 행선지도 받도록 전체로 저장한다.
-  const all = !picked.length || trains.every((option) => picked.some((name) => same(name, option.destination!)));
+  const choose = (next: Exclude<TrainMode, 'custom'>) => {
+    setMode(next);
+    onSelect({ expressOnly: next === 'express' || undefined, localOnly: next === 'local' || undefined, destinations: undefined });
+  };
+  // 행선지를 모두 담으면 나중에 생기는 행선지도 받도록 전체로 저장한다.
+  const every = trains.every((option) => picked.some((name) => same(name, option.destination!)));
   const kind = local && fast ? '' : local ? '일반' : '급행';
-  const where = all ? '모든 행선지' : picked.length === 1 ? destinationLabel(picked[0]) : `행선지 ${picked.length}곳`;
+  const where = !picked.length ? '' : every ? '모든 행선지' : picked.length === 1 ? destinationLabel(picked[0]) : `행선지 ${picked.length}곳`;
   /** 둘 중 하나는 늘 남긴다. 마지막 하나를 끄려 하면 다른 쪽으로 바꾼다. */
   const toggleType = (which: 'local' | 'fast') => {
     if (which === 'local') { setLocal(!local); if (local && !fast) setFast(true); }
@@ -99,58 +100,73 @@ export function SubwayTrainPage({ eyebrow, status, options, direction, value, ex
     <SetupPage
       eyebrow={eyebrow}
       title="어떤 열차를 볼까요?"
-      description="여러 개를 함께 고를 수 있어요."
-      footer={
+      footer={mode === 'custom' ? (
         <BottomBar>
           <Button
-            title={`${[kind, where].filter(Boolean).join(' · ')} 선택`}
-            disabled={disabled}
+            title={picked.length ? `${[kind, where].filter(Boolean).join(' · ')} 선택` : '행선지를 골라주세요'}
+            disabled={disabled || !picked.length}
             onPress={() => onSelect({
               expressOnly: !local || undefined,
               localOnly: !fast || undefined,
-              destinations: all ? undefined : picked,
+              destinations: every ? undefined : picked,
             })}
           />
         </BottomBar>
-      }
+      ) : undefined}
     >
+      <ChoiceCard
+        label="모든 열차"
+        description={showTypes ? '급행과 일반 열차 모두' : '이 방면으로 가는 열차 모두'}
+        selected={mode === 'all'}
+        disabled={disabled}
+        onPress={() => choose('all')}
+      />
       {showTypes ? (
-        <View style={s.section}>
-          <Text style={type.body}>열차 종류</Text>
-          <ChoiceGrid columns={2}>
-            <ChoiceTile role="checkbox" label="일반" accessibilityLabel="일반 열차" selected={local} disabled={disabled} onPress={() => toggleType('local')} />
-            <ChoiceTile role="checkbox" label="급행" accessibilityLabel="급행 열차" selected={fast} disabled={disabled} onPress={() => toggleType('fast')} />
-          </ChoiceGrid>
-        </View>
+        <ChoiceCard label="급행만" description="급행 열차만 알려드려요" selected={mode === 'express'} disabled={disabled} onPress={() => choose('express')} />
       ) : null}
-      {showDestinations ? (
-        <View style={s.section}>
-          <Text style={type.body}>행선지</Text>
-          <ChoiceCard
-            role="checkbox"
-            label="모든 행선지"
-            selected={!picked.length}
-            disabled={disabled}
-            onPress={() => setPicked([])}
-            right={<MotionCheck checked={!picked.length} color={tone.onAccent} />}
-          />
-          {trains.map((option) => {
-            const checked = picked.some((name) => same(name, option.destination!));
-            return (
-              <ChoiceCard
-                role="checkbox"
-                key={option.key}
-                label={option.title}
-                selected={checked}
-                disabled={disabled}
-                onPress={() => setPicked((names) => checked
-                  ? names.filter((name) => !same(name, option.destination!))
-                  : [...names, option.destination!])}
-                right={<MotionCheck checked={checked} color={tone.onAccent} />}
-              />
-            );
-          })}
-        </View>
+      {showTypes ? (
+        <ChoiceCard label="일반만" description="일반 열차만 알려드려요" selected={mode === 'local'} disabled={disabled} onPress={() => choose('local')} />
+      ) : null}
+      {showCustom ? (
+        <ChoiceCard
+          label="원하는 행만"
+          description="행선지와 열차 종류를 직접 골라요"
+          selected={mode === 'custom'}
+          disabled={disabled}
+          onPress={() => setMode('custom')}
+        />
+      ) : null}
+      {mode === 'custom' && showCustom ? (
+        <>
+          {showTypes ? (
+            <View style={s.section}>
+              <Text style={type.body}>열차 종류</Text>
+              <ChoiceGrid columns={2}>
+                <ChoiceTile role="checkbox" label="일반" accessibilityLabel="일반 열차" selected={local} disabled={disabled} onPress={() => toggleType('local')} />
+                <ChoiceTile role="checkbox" label="급행" accessibilityLabel="급행 열차" selected={fast} disabled={disabled} onPress={() => toggleType('fast')} />
+              </ChoiceGrid>
+            </View>
+          ) : null}
+          <View style={s.section}>
+            <Text style={type.body}>행선지</Text>
+            {trains.map((option) => {
+              const checked = picked.some((name) => same(name, option.destination!));
+              return (
+                <ChoiceCard
+                  role="checkbox"
+                  key={option.key}
+                  label={option.title}
+                  selected={checked}
+                  disabled={disabled}
+                  onPress={() => setPicked((names) => checked
+                    ? names.filter((name) => !same(name, option.destination!))
+                    : [...names, option.destination!])}
+                  right={<MotionCheck checked={checked} color={tone.onAccent} />}
+                />
+              );
+            })}
+          </View>
+        </>
       ) : null}
       {status}
     </SetupPage>
