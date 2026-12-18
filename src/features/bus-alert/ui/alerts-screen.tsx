@@ -492,7 +492,7 @@ function BusSavedCard({ alert, kind, ...props }: { alert: BusAlert; kind: 'time'
       conditions={alertConditions(alert, `${alert.stop.name} 정류장`)}
       enabled={alert.enabled}
       pausedToday={Boolean(notificationPause(alert.notificationControl, kind, now))}
-      arrivalTime={<AlertArrivalTimes transport="bus" alert={alert} kind={kind} />}
+      arrivalTime={<AlertArrivalTimes transport="bus" alert={alert} kind={kind} direction={direction ? `${direction} 방면` : undefined} />}
       todayControl={<AlertTodayControl transport="bus" alert={alert} kind={kind} busy={props.busy} editing={props.editing} />}
     />
   );

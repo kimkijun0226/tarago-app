@@ -136,7 +136,7 @@ const s = StyleSheet.create({
     gap: 16,
     borderBottomWidth: 0,
     borderRadius: 24,
-    backgroundColor: tone.card,
+    backgroundColor: tone.surface,
   },
   history: {
     minHeight: 120,
@@ -144,7 +144,7 @@ const s = StyleSheet.create({
     gap: 16,
     borderBottomWidth: 0,
     borderRadius: 24,
-    backgroundColor: tone.card,
+    backgroundColor: tone.surface,
   },
   route: { minHeight: 56, paddingVertical: 8 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },

@@ -8,6 +8,8 @@ import { appColors } from '@/shared/ui/theme';
 import { useAppStore } from '@/shared/model/app-store';
 
 const PLAIN_SCREEN = { backgroundColor: tone.page } as const;
+/** 흰 카드를 올리는 목록 탭의 바탕. */
+const LIST_SCREEN = { backgroundColor: tone.canvas } as const;
 
 /**
  * iOS·Android에서 지도와 알림 화면을 네이티브 탭으로 연결한다.
@@ -48,14 +50,15 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} md="map" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="alerts" disableAutomaticContentInsets contentStyle={PLAIN_SCREEN}>
+      {/* 설정 화면은 흰 바탕이라, 탭바가 숨은 자리까지 흰색으로 맞춘다. */}
+      <NativeTabs.Trigger name="alerts" disableAutomaticContentInsets contentStyle={isAlertEditorOpen ? PLAIN_SCREEN : LIST_SCREEN}>
         <NativeTabs.Trigger.Label>알림</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: 'bell', selected: 'bell.fill' }}
           md="notifications"
         />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="widgets" disableAutomaticContentInsets contentStyle={PLAIN_SCREEN}>
+      <NativeTabs.Trigger name="widgets" disableAutomaticContentInsets contentStyle={LIST_SCREEN}>
         <NativeTabs.Trigger.Label>즐겨찾기</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'star', selected: 'star.fill' }} md="star" />
       </NativeTabs.Trigger>

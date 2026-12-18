@@ -149,7 +149,7 @@ export function SegmentedControl<T extends string | number>({ options, value, on
     <View
       accessibilityRole="tablist"
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      style={[s.track, { backgroundColor: tone.well, opacity: disabled ? 0.5 : 1 }]}
+      style={[s.track, { backgroundColor: p.grey200, opacity: disabled ? 0.5 : 1 }]}
     >
       {item > 0 && selectedIndex >= 0 && <Animated.View style={[s.thumb, { width: item }, thumb]} />}
       {options.map((option) => {

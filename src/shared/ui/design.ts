@@ -25,10 +25,16 @@ export const type = StyleSheet.create({
   number: { ...font, fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3, color: p.grey900, fontVariant: ['tabular-nums'] },
 });
 
-/** 흰 바탕에 아주 옅은 회색 면 하나만 얹는다. 강조색은 지도와 같은 파랑 하나이고, 노선 색은 아이콘과 원에만 쓴다. */
+/**
+ * 목록 화면은 옅은 회색 바탕(canvas) 위에 흰 카드(surface)를 올리고,
+ * 설정 화면은 흰 바탕(page) 위에 옅은 회색 칸(card)을 둔다. 회색 위에 회색을 겹치지 않는다.
+ * 강조색은 지도와 같은 파랑 하나이고, 노선 색은 아이콘과 원에만 쓴다.
+ */
 export const tone = {
   page: p.white,
-  card: p.grey50,
+  canvas: p.grey100,
+  surface: p.white,
+  card: p.grey100,
   well: p.grey100,
   pressed: p.grey200,
   accent: p.blue500,

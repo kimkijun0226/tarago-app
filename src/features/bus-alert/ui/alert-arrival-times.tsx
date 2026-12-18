@@ -26,7 +26,7 @@ import type { BusAlert } from '../model/bus-alert';
 
 type Props = (
   { transport: 'bus'; alert: BusAlert } | { transport: 'subway'; alert: SubwayAlert }
-) & { kind: 'time' | 'location' };
+) & { kind: 'time' | 'location'; /** 버스는 모든 차가 같은 방면이라 카드의 방면을 줄마다 붙인다. */ direction?: string };
 
 /** 이번 차와 다음 차의 시간에 남은 정류장이나 행선지를 붙여 보여준다. */
 export function AlertArrivalTimes(props: Props) {
@@ -168,7 +168,15 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
   }
   const pending = !times[0] && (refreshing || query.isFetching);
   const [first, next] = times.map((time) => (time === '—' ? undefined : time));
-  return <ArrivalTimes first={first} next={next} notes={notes} loading={pending} />;
+  // 버스는 카드의 방면, 지하철은 차마다 다른 행선지를 줄 앞에 둔다.
+  const label = (index: number) => props.transport === 'bus' ? props.direction : notes[index];
+  const note = (index: number) => props.transport === 'bus' ? notes[index] : undefined;
+  return (
+    <ArrivalTimes
+      loading={pending}
+      rows={[first, next].map((time, index) => ({ time, label: label(index), note: note(index) }))}
+    />
+  );
 }
 
 /** 예약 자체를 유지한 채 오늘 받을 알림만 제어한다. */

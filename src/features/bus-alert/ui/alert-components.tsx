@@ -105,7 +105,9 @@ export function SavedAlertCard({
   const name = useAlertName(transport, alertId);
   const title = name ?? `${routeName} ${place}`;
   // 이름을 붙이면 노선과 장소는 아랫줄로 내려 무엇의 알림인지 계속 알 수 있게 한다.
-  const subtitle = name ? [`${routeName} ${place}`, heading].filter(Boolean).join(' · ') : heading;
+  // 켜진 버스 알림은 아래 도착 줄마다 방면이 붙으므로 부제에서 같은 방면을 빼 반복을 줄인다.
+  const shownHeading = enabled && transport === 'bus' ? undefined : heading;
+  const subtitle = name ? [`${routeName} ${place}`, shownHeading].filter(Boolean).join(' · ') : shownHeading;
   const mode = conditions.length > 1 ? 'both' : (conditions[0]?.kind ?? 'time');
   const press = useSharedValue(1);
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.get() }] }));
@@ -169,9 +171,11 @@ export function SavedAlertCard({
                       <Text style={[type.strong, !enabled && s.off]}>  {place}</Text>
                     </Text>
                   )}
-                  <Text numberOfLines={1} style={[type.body, !enabled && s.off]}>
-                    {enabled && pausedToday ? '오늘은 쉬어요' : subtitle}
-                  </Text>
+                  {(enabled && pausedToday) || subtitle ? (
+                    <Text numberOfLines={1} style={[type.body, !enabled && s.off]}>
+                      {enabled && pausedToday ? '오늘은 쉬어요' : subtitle}
+                    </Text>
+                  ) : null}
                 </View>
                 <View style={s.switchSpace} />
               </View>

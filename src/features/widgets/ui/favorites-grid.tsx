@@ -1,4 +1,4 @@
-import { ArrivalTimeIndicator, useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
+import { useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
 import { EditWiggle } from '@/shared/ui/edit-wiggle';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import Sortable, { type SortableGridRenderItem } from 'react-native-sortables';
@@ -7,9 +7,11 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { round, space, tone, type } from '@/shared/ui/design';
-import { ArrivalRing } from '@/shared/ui/vehicle-icon';
+import { VehicleIcon } from '@/shared/ui/vehicle-icon';
+import { lineColor } from '@/shared/ui/line-color';
+import { palette } from '@/shared/ui/tds/tokens';
 import { IconButton } from '@/shared/ui/tds';
-import { nextLabel, splitArrivalTime, TimeText } from '@/shared/ui/arrival-times';
+import { ArrivalTimes } from '@/shared/ui/arrival-times';
 import { useWidgetArrival } from '../model/use-widget-arrival';
 import type { WidgetTarget } from '../model/widget-configuration';
 
@@ -59,7 +61,6 @@ export function FavoritesGrid({
   disabled: boolean;
   scrollableRef: AnimatedRef<ScrollView>;
 }) {
-  const [width, setWidth] = useState(320);
   const [pendingOrder, setPendingOrder] = useState<{
     source: WidgetTarget[];
     items: WidgetTarget[];
@@ -90,7 +91,7 @@ export function FavoritesGrid({
 
   const renderItem = useCallback<SortableGridRenderItem<Cell>>(
     ({ item, index }) => (
-      <View style={{ width }}>
+      <View>
         {item.target ? (
           <View onTouchStart={(event) => event.stopPropagation()}>
             <Sortable.Handle>
@@ -148,22 +149,24 @@ export function FavoritesGrid({
               onPress={editing ? onCancelEdit : onAdd}
               style={({ pressed }) => [s.addRow, pressed && { backgroundColor: tone.pressed }, { opacity: editing ? 0.4 : 1 }]}
             >
-              <SymbolView name={{ ios: 'plus', android: 'add' }} size={20} weight="semibold" tintColor={tone.accent} />
-              <Text style={[type.strong, { color: tone.accentText }]}>버스·지하철 추가</Text>
+              <SymbolView name={{ ios: 'plus', android: 'add' }} size={24} weight="semibold" tintColor={tone.accent} />
+              <Text style={[type.strong, { color: tone.accentText }]} numberOfLines={1} adjustsFontSizeToFit>버스·지하철 추가</Text>
             </Pressable>
             </Animated.View>
           </Sortable.Handle>
         )}
       </View>
     ),
-    [addMotion, addScale, beginEditing, width, disabled, editing, onOpen, onRemove, onAdd, onCancelEdit, onEdit],
+    [addMotion, addScale, beginEditing, disabled, editing, onOpen, onRemove, onAdd, onCancelEdit, onEdit],
   );
   return (
-    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View>
       <Sortable.Grid
         data={cells}
         renderItem={renderItem}
-        columns={1}
+        columns={2}
+        rowGap={space.s}
+        columnGap={space.s}
         customHandle
         strategy="insert"
         scrollableRef={scrollableRef}
@@ -212,7 +215,7 @@ export function FavoritesGrid({
     </View>
   );
 }
-/** 저장한 노선 하나. 왼쪽에서 노선을 찾고 오른쪽 끝에서 이번 차와 다음 차의 시간을 읽는다. */
+/** 저장한 노선 하나를 벤토 칸으로 그린다. 위에 노선·정류장, 아래에 이번 차와 다음 차를 '방면 / 시간' 두 줄씩 둔다. */
 function Arrival({ item, editing }: { item: WidgetTarget; editing: boolean }) {
   const { direction, time, color, remainingSeconds, loading, next } = useWidgetArrival(item);
   const refreshing = useArrivalTimeRefreshing();
@@ -221,33 +224,42 @@ function Arrival({ item, editing }: { item: WidgetTarget; editing: boolean }) {
   const rough = item.transport === 'bus';
   const first = arrivalText(time, remainingSeconds, rough);
   const second = arrivalText(next.time, next.remainingSeconds, rough);
-  const goal = direction.split(' · ').at(-1)?.trim() ?? direction;
-  const bound = !goal || /(행|방면|방향|선|순환)$/.test(goal) ? goal : `${goal} 방면`;
-  const heading = item.transport === 'subway' && item.expressOnly ? `급행 · ${bound}` : bound;
+  const bound = item.transport === 'subway' ? item.directionLabel.replace(/역 방면$/, ' 방면') : busBound(direction);
+  // 지하철은 차마다 행선지가 달라 줄마다 그 차의 행선지를, 버스는 같은 방면을 붙인다.
+  const label = (value: string) => item.transport === 'subway'
+    ? value.split(' · ').map((part) => part.trim()).find((part) => /행$/.test(part)) ?? bound
+    : bound;
+  const kind = item.transport !== 'subway' ? '' : item.expressOnly ? '급행' : item.localOnly ? '일반' : '';
   const place = item.transport === 'subway' ? `${item.stationName.replace(/역$/, '')}역` : item.stationName;
+  const sub = [place, item.transport === 'subway' ? bound : '', kind].filter(Boolean).join(' · ');
   const name = item.title.replace(/번$/, '');
-  const { lead, value } = splitArrivalTime(first ?? '정보 없음');
-  const label = `${item.title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : `${time}, ${nextLabel(second)}`}`;
   return (
-    <View style={s.row} accessibilityLabel={label}>
-      <ArrivalRing transport={item.transport} color={color} seconds={/^(곧|진입|도착)/.test(value) ? 0 : remainingSeconds} />
-      <View style={s.route}>
-        <Text style={type.title} numberOfLines={1}>{name}<Text style={type.strong}>  {place}</Text></Text>
-        <Text style={type.body} numberOfLines={1}>{heading}</Text>
+    <View style={s.tile} accessibilityLabel={`${item.title} ${sub}`}>
+      <View style={s.head}>
+        <View style={s.nameRow}>
+          <VehicleIcon transport={item.transport} size={20} color={lineColor(color)} />
+          <Text style={[type.strong, s.name]} numberOfLines={1}>{name}</Text>
+        </View>
+        <Text style={type.small} numberOfLines={1}>{sub}</Text>
       </View>
-      <View style={[s.times, editing && s.hidden]}>
-        {showLoading ? <ArrivalTimeIndicator alignRight /> : (
-          <>
-            <View style={s.first}>
-              {lead ? <Text style={type.small}>{lead}</Text> : null}
-              <TimeText>{value}</TimeText>
-            </View>
-            {first === '운행 종료' ? null : <Text style={s.next} numberOfLines={1}>{nextLabel(second)}</Text>}
-          </>
-        )}
+      <View style={editing && s.hidden}>
+        <ArrivalTimes
+          stacked
+          loading={showLoading}
+          rows={[
+            { time: first, label: label(direction) },
+            { time: second, label: label(next.direction) },
+          ]}
+        />
       </View>
     </View>
   );
+}
+
+/** 버스 방면 문구를 '…방면'으로 맞춘다. */
+function busBound(direction: string) {
+  const goal = direction.split(' · ').at(-1)?.trim() ?? direction;
+  return !goal || /(행|방면|방향|선|순환)$/.test(goal) ? goal : `${goal} 방면`;
 }
 
 /** 지도와 같은 문구로 바꾼다. 분 단위로만 아는 버스에는 초를 붙이지 않는다. */
@@ -265,12 +277,12 @@ function arrivalText(time: string, seconds: number | null, bus: boolean) {
 }
 
 const s = StyleSheet.create({
-  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.s, borderRadius: round.control },
-  route: { flex: 1 },
-  times: { minHeight: 56, alignItems: 'flex-end', justifyContent: 'center' },
-  first: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  next: { ...type.body, fontVariant: ['tabular-nums'] },
+  // 그룹 카드(모서리 24) 안의 칸이라 한 단계 덜 둥근 16을 쓴다.
+  tile: { gap: space.m, padding: space.m, borderRadius: round.control, backgroundColor: tone.card },
+  head: { gap: 0 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  name: { flex: 1, fontWeight: '700', color: palette.grey900 },
   hidden: { opacity: 0 },
-  addRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: round.control },
-  remove: { position: 'absolute', top: 12, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
+  addRow: { minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: space.s, padding: space.m, borderRadius: round.control, backgroundColor: tone.card },
+  remove: { position: 'absolute', top: space.s, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
 });

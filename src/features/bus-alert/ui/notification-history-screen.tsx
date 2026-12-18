@@ -136,9 +136,9 @@ export function NotificationHistoryScreen() {
   );
 }
 const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: tone.page },
+  page: { flex: 1, backgroundColor: tone.canvas },
   header: { paddingHorizontal: space.m },
   content: { flexGrow: 1, paddingHorizontal: space.m, paddingBottom: space.l, gap: space.s },
   day: { paddingTop: space.m },
-  item: { flexDirection: 'row', gap: space.m, padding: space.m, borderRadius: round.card, backgroundColor: tone.card },
+  item: { flexDirection: 'row', gap: space.m, padding: space.m, borderRadius: round.card, backgroundColor: tone.surface },
 });

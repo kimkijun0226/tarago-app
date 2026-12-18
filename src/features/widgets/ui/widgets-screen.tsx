@@ -114,7 +114,7 @@ export function WidgetsScreen() {
   // 편집 중에는 모든 항목을 옮기거나 지울 수 있게 펼친다.
   const collapsed = (group: FavoriteGroup) => Boolean(group.collapsed) && group.items.length > 0 && !editingItems;
   return (
-    <EdgeBack background={tone.page} enabled={editingItems && !busy} onBack={() => setEditingItems(false)}>
+    <EdgeBack background={tone.canvas} enabled={editingItems && !busy} onBack={() => setEditingItems(false)}>
     <SafeAreaView
       style={s.page}
       edges={{ top: true, left: true, right: true, bottom: true }}
@@ -374,13 +374,13 @@ export function WidgetsScreen() {
 }
 const s = StyleSheet.create({
   refreshSpace: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  page: { flex: 1, backgroundColor: tone.page },
+  page: { flex: 1, backgroundColor: tone.canvas },
   header: { paddingHorizontal: space.m },
   headerAction: { minHeight: 48, backgroundColor: 'transparent' },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },
   // 카드 24 - 안쪽 여백 8 = 행 16. 안팎의 모서리 중심이 일치한다.
-  group: { padding: space.s, borderRadius: round.card, backgroundColor: tone.card },
+  group: { padding: space.s, borderRadius: round.card, backgroundColor: tone.surface },
   groupHeader: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.s },
   groupTitle: { flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.s },
   menu: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
@@ -391,11 +391,11 @@ const s = StyleSheet.create({
     padding: space.s,
     borderRadius: round.card,
     backgroundColor: tone.page,
-    boxShadow: '0 8px 24px rgba(17, 17, 19, 0.14)',
+    boxShadow: '0 8px 24px rgba(25, 31, 40, 0.12)',
   },
   menuItem: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.m, borderRadius: round.control },
   scrim: { flex: 1, justifyContent: 'center', paddingHorizontal: space.l },
-  dialog: { padding: space.l, gap: space.m, borderRadius: round.card, backgroundColor: tone.card },
+  dialog: { padding: space.l, gap: space.m, borderRadius: round.card, backgroundColor: tone.surface },
   input: { minHeight: 56, paddingHorizontal: space.m, borderRadius: round.control, backgroundColor: tone.well, fontSize: 16, color: palette.grey900 },
   dialogActions: { flexDirection: 'row', gap: space.s },
 });

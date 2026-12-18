@@ -53,7 +53,7 @@ export function ExpandingCard({ open, details, children }: { open: boolean; deta
 }
 
 const s = StyleSheet.create({
-  card: { borderRadius: round.card, backgroundColor: tone.card, overflow: 'hidden' },
+  card: { borderRadius: round.card, backgroundColor: tone.surface, overflow: 'hidden' },
   shell: { position: 'absolute', top: 0, left: 0, right: 0 },
   details: { position: 'absolute', left: 0, right: 0 },
 });
