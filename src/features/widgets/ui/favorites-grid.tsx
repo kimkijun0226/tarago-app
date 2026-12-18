@@ -126,6 +126,7 @@ export function FavoritesGrid({
         inactiveItemOpacity={0.6}
         dimensionsAnimationType="worklet"
         itemsLayoutTransitionMode="all"
+        itemEntering={null}
         itemExiting={FadeOut.duration(150)}
         onDragStart={() => {
           dragging.current = true;
@@ -185,7 +186,10 @@ function hasBatchim(word: string) {
   const last = code % 28;
   return last !== 0 && last !== 8;
 }
-/** 저장한 노선 하나. 알림 카드처럼 위에 노선·정류장, 아래에 이번 차와 다음 차를 '방면 · 시간' 한 줄씩 둔다. */
+/**
+ * 저장한 노선 하나. 이번 차와 다음 차 두 줄 모두 그 차가 어느 방면으로 가는지 앞에 쓴다.
+ * 지하철은 방면 뒤에 그 차의 행선지(급행이면 '(급)')를 붙인다.
+ */
 function Arrival({ item }: { item: WidgetTarget }) {
   const { direction, time, color, remainingSeconds, loading, next } = useWidgetArrival(item);
   const refreshing = useArrivalTimeRefreshing();
@@ -194,34 +198,31 @@ function Arrival({ item }: { item: WidgetTarget }) {
   const rough = item.transport === 'bus';
   const first = arrivalText(time, remainingSeconds, rough);
   const second = arrivalText(next.time, next.remainingSeconds, rough);
-  const bound = item.transport === 'subway' ? item.directionLabel.replace(/역 방면$/, ' 방면') : busBound(direction);
-  // 지하철은 차마다 행선지가 달라 줄마다 그 차의 행선지를, 버스는 같은 방면을 붙인다.
-  const label = (value: string) => item.transport === 'subway'
-    ? value.split(' · ').map((part) => part.trim()).find((part) => /행$/.test(part)) ?? bound
-    : bound;
+  const bound = item.transport === 'subway' ? item.directionLabel.replace(/역 방면$/, ' 방면') : '';
+  const label = (value: string) => {
+    if (item.transport !== 'subway') return busBound(value);
+    const heading = value.split(' · ').map((part) => part.trim()).find((part) => /행(\(급\))?$/.test(part));
+    return [bound, heading].filter(Boolean).join(' · ');
+  };
   const kind = item.transport !== 'subway' ? '' : item.expressOnly ? '급행만' : item.localOnly ? '일반만' : '';
   const place = item.transport === 'subway' ? `${item.stationName.replace(/역$/, '')}역` : item.stationName;
-  // 버스 방면은 아래 도착 줄마다 붙으므로 지하철만 방면을 부제로 둔다.
-  const sub = item.transport === 'subway' ? [bound, kind].filter(Boolean).join(' · ') : '';
   const name = item.title.replace(/번$/, '');
   return (
-    <View style={s.card} accessibilityLabel={`${item.title} ${place} ${sub}`}>
+    <View style={[s.card, s.detail]} accessibilityLabel={`${item.title} ${place} ${kind}`}>
       <View style={s.head}>
         <VehicleDot transport={item.transport} color={color} />
-        <View style={s.route}>
+        <View style={s.flex}>
           <Text style={type.title} numberOfLines={1}>{name}<Text style={type.strong}>  {place}</Text></Text>
-          {sub ? <Text style={type.body} numberOfLines={1}>{sub}</Text> : null}
+          {kind ? <Text style={type.body} numberOfLines={1}>{kind}</Text> : null}
         </View>
       </View>
-      <View>
-        <ArrivalTimes
-          loading={showLoading}
-          rows={[
-            { time: first, label: label(direction) },
-            { time: second, label: label(next.direction) },
-          ]}
-        />
-      </View>
+      <ArrivalTimes
+        loading={showLoading}
+        rows={[
+          { time: first, label: label(direction) },
+          { time: second, label: label(next.direction) },
+        ]}
+      />
     </View>
   );
 }
@@ -248,7 +249,8 @@ function arrivalText(time: string, seconds: number | null, bus: boolean) {
 
 const s = StyleSheet.create({
   // 알림 카드와 같은 흰 카드(모서리 24, 안쪽 16)를 쓴다.
-  card: { gap: space.m, padding: space.m, borderRadius: round.card, backgroundColor: tone.surface },
+  card: { padding: space.m, borderRadius: round.card, backgroundColor: tone.surface },
+  detail: { gap: space.m },
   head: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space.m },
-  route: { flex: 1 },
+  flex: { flex: 1 },
 });

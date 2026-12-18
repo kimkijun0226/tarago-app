@@ -32,6 +32,7 @@ import { openWidgetTarget } from '../model/open-widget-target';
 import type { WidgetTarget } from '../model/widget-configuration';
 import { FavoritesGrid } from './favorites-grid';
 
+
 export function WidgetsScreen() {
   const { groups, activeGroupId, busy, hydrated, initialize, error, storageError } = useWidgetSelection();
   const client = useQueryClient();
@@ -100,6 +101,7 @@ export function WidgetsScreen() {
       {/* 큰 제목은 탭 이름과 겹쳐 두지 않는다. 폴더 줄은 목록을 내려도 위에 남는다. */}
       {hydrated && groups.length > 0 && (
         <View style={s.top}>
+          <View style={s.flex}>
           <FavoriteGroupChips
             groups={groups}
             activeId={group?.id}
@@ -109,6 +111,7 @@ export function WidgetsScreen() {
             onRemove={removeGroup}
             onCreate={newGroup}
           />
+          </View>
         </View>
       )}
       {/* 기본 컨트롤은 제스처만 감지하고, 이 영역이 로딩 표시와 목록 위치를 유지한다. */}
@@ -163,7 +166,9 @@ export function WidgetsScreen() {
           />
         )}
         {hydrated && items.length > 0 && (
+          // 폴더를 바꾸면 목록을 새로 그려, 이전 폴더 카드가 사라지고 새 카드가 커지며 튕기는 효과를 막는다.
           <FavoritesGrid
+            key={group?.id}
             items={items}
             folders={groups.filter((value) => value.id !== group?.id)}
             scrollableRef={scrollRef}
@@ -187,7 +192,8 @@ export function WidgetsScreen() {
 const s = StyleSheet.create({
   refreshSpace: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   page: { flex: 1, backgroundColor: tone.canvas },
-  top: { paddingTop: space.m },
+  top: { flexDirection: 'row', paddingTop: space.m },
+  flex: { flex: 1 },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },
   error: { ...type.body, color: tone.danger },

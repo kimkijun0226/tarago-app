@@ -22,6 +22,8 @@ export type PressMenuAction = {
   label: string;
   icon: ComponentProps<typeof SymbolView>['name'];
   destructive?: boolean;
+  /** 지금 고른 값. 글자·아이콘 색만 바뀐다. */
+  selected?: boolean;
   onPress: () => void;
 };
 
@@ -31,7 +33,9 @@ type Rect = { x: number; y: number; width: number; height: number };
  * 길게 누르면 아이폰 메뉴처럼 누른 칸을 띄우고 그 아래(자리가 없으면 위)에 동작 목록을 연다.
  * iOS·Android에서 같게 보이도록 직접 그린다. 그룹 사이에는 굵은 구분선을 둔다.
  */
-export function PressMenu({ sections, style, children, disabled, ...props }: Omit<PressableProps, 'onLongPress' | 'style' | 'children'> & {
+export function PressMenu({ sections, style, children, disabled, openOnPress = false, ...props }: Omit<PressableProps, 'onLongPress' | 'style' | 'children'> & {
+  /** 누르기만 해도 메뉴를 연다(보기 방식 고르기처럼 메뉴가 본 기능일 때). */
+  openOnPress?: boolean;
   /** 동작 묶음. 빈 묶음은 건너뛴다. */
   sections: PressMenuAction[][];
   style?: StyleProp<ViewStyle> | ((state: { pressed: boolean }) => StyleProp<ViewStyle>);
@@ -59,6 +63,7 @@ export function PressMenu({ sections, style, children, disabled, ...props }: Omi
         disabled={disabled}
         delayLongPress={350}
         onLongPress={open}
+        onPress={openOnPress ? open : props.onPress}
         accessibilityActions={[...(props.accessibilityActions ?? []), ...groups.flat().map((action) => ({ name: action.label, label: action.label }))]}
         onAccessibilityAction={(event) => {
           const action = groups.flat().find((value) => value.label === event.nativeEvent.actionName);
@@ -147,11 +152,12 @@ export function MenuLayer({ rect, groups, onClose, children }: {
                 key={action.label}
                 accessibilityRole="menuitem"
                 accessibilityLabel={action.label}
+                accessibilityState={{ selected: !!action.selected }}
                 onPress={() => close(action.onPress)}
                 style={({ pressed }) => [s.row, row > 0 && s.line, pressed && s.pressed]}
               >
-                <Text numberOfLines={1} style={[type.body, s.label, action.destructive && s.danger]}>{action.label}</Text>
-                <SymbolView name={action.icon} size={20} tintColor={action.destructive ? tone.danger : tone.muted} />
+                <Text numberOfLines={1} style={[type.body, s.label, action.selected && s.selected, action.destructive && s.danger]}>{action.label}</Text>
+                <SymbolView name={action.icon} size={20} tintColor={action.destructive ? tone.danger : action.selected ? tone.accent : tone.muted} />
               </Pressable>
             ))}
           </Fragment>
@@ -182,4 +188,5 @@ const s = StyleSheet.create({
   pressed: { backgroundColor: tone.well },
   label: { flex: 1 },
   danger: { color: tone.danger },
+  selected: { color: tone.accentText },
 });
