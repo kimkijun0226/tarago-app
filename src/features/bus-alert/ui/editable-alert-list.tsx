@@ -62,6 +62,8 @@ export function EditableAlertList<T extends { id: string }>({ transport, items, 
           scrollableRef={scrollableRef} customHandle sortEnabled={!disabled && ids !== null} dragActivationDelay={editing ? 0 : 350}
           dragActivationFailOffset={editing ? 24 : 5}
           dropAnimationDuration={0} autoScrollEnabled autoScrollActivationOffset={88} autoScrollMaxOverscroll={0}
+          // 접히는 카드가 줄어드는 동안 잘리지 않게 한다. 높이 변화는 ExpandingCard가 목록과 맞춘다.
+          overflow="visible"
           enableActiveItemSnap={false} activationAnimationDuration={100} activeItemScale={1}
           onDragStart={({ key: itemKey }) => {
             setActive(itemKey);

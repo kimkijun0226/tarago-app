@@ -8,7 +8,7 @@ import { AppHeader } from '@/shared/ui/app-header';
 import { round, space, tone, type } from '@/shared/ui/design';
 import { ListSkeleton } from '@/shared/ui/loading-skeleton';
 import { Button, IconBadge, Result } from '@/shared/ui/tds';
-import { TransportIcon } from '@/shared/ui/transport-icon';
+import { VehicleIcon } from '@/shared/ui/vehicle-icon';
 import type { NotificationHistoryItem } from '../api/alerts';
 import { useMarkHistoryRead } from '../model/notification-read-state';
 import { openAlertTarget } from '../model/open-alert-target';
@@ -118,7 +118,7 @@ export function NotificationHistoryScreen() {
             style={({ pressed }) => [s.item, pressed && { backgroundColor: tone.pressed }]}
           >
             <IconBadge>
-              <TransportIcon transport={item.transport} size={24} tintColor={tone.accent} />
+              <VehicleIcon transport={item.transport} size={24} color={tone.accent} />
             </IconBadge>
             <View style={{ flex: 1, gap: space.s }}>
               <View>

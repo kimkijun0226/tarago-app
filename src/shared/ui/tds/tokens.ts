@@ -1,10 +1,9 @@
 /** @fileoverview TDS 공개 문서의 색상·글자 크기를 옮긴 토큰. 공식 패키지는 React 19를 지원하지 않아 설치하지 않는다. */
 export const palette = {
   white: '#FFFFFF',
-  grey50: '#F9FAFB', grey100: '#F2F4F6', grey200: '#E5E8EB', grey300: '#D1D6DB', grey400: '#B0B8C1',
-  grey500: '#8B95A1', grey600: '#6B7684', grey700: '#4E5968', grey800: '#333D4B', grey900: '#191F28',
+  grey50: '#F7F7F8', grey100: '#EEEEF0', grey200: '#E4E4E7', grey300: '#D4D4D8', grey400: '#B4B4BA',
+  grey500: '#8E8E95', grey600: '#6E6E76', grey700: '#5C5C64', grey800: '#2A2A2E', grey900: '#111113',
   blue50: '#E8F3FF', blue100: '#C9E2FF', blue500: '#3182F6', blue600: '#2272EB', blue700: '#1B64DA',
-  red50: '#FFEEEE', red500: '#F04452',
 } as const;
 
 const t = (fontSize: number, lineHeight: number) => ({ fontSize, lineHeight, includeFontPadding: false });

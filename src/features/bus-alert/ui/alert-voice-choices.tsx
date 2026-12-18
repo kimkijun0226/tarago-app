@@ -1,5 +1,5 @@
-import { round, space, tone, type } from '@/shared/ui/design';
-import { Card, palette, Switch } from '@/shared/ui/tds';
+import { round, tone, type } from '@/shared/ui/design';
+import { ChoiceCard } from '@/shared/ui/choice';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -9,7 +9,6 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  View,
 } from 'react-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { getBusVoicePreview, getVoiceCatalog, voiceUrl } from '../api/notification-voice';
@@ -33,20 +32,20 @@ const profiles = [
   { id: 'announcer-woman', name: '아나운서 여성', description: '안정감 있고 또렷한 안내 목소리' },
 ] as const;
 
-export function AlertVoiceField({
-  enabled,
+export const voiceName = (id: VoiceProfile) => profiles.find((item) => item.id === id)?.name ?? '음성';
+
+/** 목소리를 고르면 바로 답이 된다. 재생 버튼은 고르지 않고 들어보기만 한다. */
+export function AlertVoiceChoices({
+  value,
   disabled,
   busNumber,
-  profile,
-  onChange,
-  onProfileChange,
+  onSelect,
 }: {
-  enabled: boolean;
+  /** 아직 답하지 않았으면 undefined, 음성을 쓰지 않으면 null. */
+  value: VoiceProfile | null | undefined;
   disabled?: boolean;
   busNumber?: string;
-  profile: VoiceProfile;
-  onChange: (enabled: boolean) => void;
-  onProfileChange: (profile: VoiceProfile) => void;
+  onSelect: (profile: VoiceProfile | null) => void;
 }) {
   const system = useQuery({
     queryKey: ['system-voice-availability'],
@@ -111,7 +110,7 @@ export function AlertVoiceField({
     };
   }, [stop, invalidatePreview, refetchSystem]);
   useEffect(() => {
-    if (!enabled || disabled) {
+    if (disabled) {
       const request = invalidatePreview();
       void stopVoicePreview()
         .then(() => {
@@ -124,7 +123,7 @@ export function AlertVoiceField({
           if (request === previewRequest.current) setError('미리 듣기를 중지하지 못했어요.');
         });
     }
-  }, [enabled, disabled, invalidatePreview]);
+  }, [disabled, invalidatePreview]);
   async function preview(id: VoiceProfile) {
     setError(null);
     if (playing === id || preparing === id) {
@@ -177,127 +176,65 @@ export function AlertVoiceField({
       }
     }
   }
+  const available = (id: VoiceProfile) =>
+    supportsNotificationVoice &&
+    (!id.startsWith('system-') || Boolean(system.data?.[id as SystemVoiceProfile]));
   return (
-    <Card>
-      <View style={styles.heading}>
-        <View style={styles.headingText}>
-          <Text style={type.title}>음성 알림</Text>
-          <Text style={type.body}>도착 정보를 목소리로 읽어드려요.</Text>
-        </View>
-        <Switch
-          label="도착정보 음성 알림"
-          value={enabled && supportsNotificationVoice}
-          disabled={disabled || !supportsNotificationVoice}
-          onChange={onChange}
-        />
-      </View>
-      {enabled && (
-        <View style={styles.voices}>
-          {profiles.map((item) => (
-            <View
-              key={item.id}
-              style={[styles.row, profile === item.id && styles.selectedRow]}
-            >
-              <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{
-                  checked: profile === item.id,
-                  disabled:
-                    !!disabled ||
-                    !supportsNotificationVoice ||
-                    (item.id.startsWith('system-') &&
-                      !system.data?.[item.id as SystemVoiceProfile]),
-                }}
-                disabled={
-                  disabled ||
-                  !supportsNotificationVoice ||
-                  (item.id.startsWith('system-') && !system.data?.[item.id as SystemVoiceProfile])
-                }
-                onPress={() => onProfileChange(item.id)}
-                style={styles.choice}
-              >
-                <View style={styles.voiceText}>
-                  <Text
-                    numberOfLines={1}
-                    style={[type.strong, profile === item.id && styles.selectedName]}
-                  >
-                    {item.name}
-                  </Text>
-                  <Text style={type.body}>
-                    {description(item.id, item.description)}
-                  </Text>
-                </View>
-              </Pressable>
+    <>
+      <ChoiceCard
+        label="음성 없이"
+        description="기본 알림음으로만 알려드려요"
+        selected={value === null}
+        disabled={disabled}
+        onPress={() => onSelect(null)}
+      />
+      {profiles.map((item) => {
+        const selected = value === item.id;
+        return (
+          <ChoiceCard
+            key={item.id}
+            label={item.name}
+            description={description(item.id, item.description)}
+            selected={selected}
+            disabled={disabled || !available(item.id)}
+            onPress={() => onSelect(item.id)}
+            right={
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${item.name} ${playing === item.id ? '재생 중지' : '미리 듣기'}`}
-                disabled={
-                  disabled ||
-                  !supportsNotificationVoice ||
-                  (item.id.startsWith('system-')
-                    ? !system.data?.[item.id as SystemVoiceProfile]
-                    : false)
-                }
-                onPress={() => {
-                  void preview(item.id);
-                }}
-                style={({ pressed }) => [
-                  styles.preview,
-                  {
-                    opacity:
-                      disabled ||
-                      !supportsNotificationVoice ||
-                      (item.id.startsWith('system-')
-                        ? !system.data?.[item.id as SystemVoiceProfile]
-                        : false)
-                        ? 0.35
-                        : pressed
-                          ? 0.65
-                          : 1,
-                  },
-                ]}
+                disabled={disabled || !available(item.id)}
+                onPress={() => void preview(item.id)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.preview, pressed && styles.pressed]}
               >
-                <View style={styles.previewIcon}>
-                  {preparing === item.id ? (
-                    <ActivityIndicator size="small" color={tone.accent} />
-                  ) : (
-                    <SymbolView
-                      name={
-                        playing === item.id
-                          ? { ios: 'stop.fill', android: 'stop' }
-                          : { ios: 'play.fill', android: 'play_arrow' }
-                      }
-                      size={20}
-                      tintColor={tone.accent}
-                    />
-                  )}
-                </View>
+                {preparing === item.id ? (
+                  <ActivityIndicator size="small" color={tone.accent} />
+                ) : (
+                  <SymbolView
+                    name={
+                      playing === item.id
+                        ? { ios: 'stop.fill', android: 'stop' }
+                        : { ios: 'play.fill', android: 'play_arrow' }
+                    }
+                    size={20}
+                    tintColor={tone.accent}
+                  />
+                )}
               </Pressable>
-            </View>
-          ))}
-        </View>
-      )}
+            }
+          />
+        );
+      })}
       {!supportsNotificationVoice ? (
         <Text style={type.body}>음성 알림은 새 앱 빌드에서 사용할 수 있어요.</Text>
-      ) : !profile.startsWith('system-') &&
-        (catalog.isError || catalog.data?.available === false) ? (
-        <Text style={type.body}>
-          현재 음성을 준비할 수 없어 기본 알림음으로 알려드려요.
-        </Text>
+      ) : catalog.isError || catalog.data?.available === false ? (
+        <Text style={type.body}>지금은 기본 여성 음성만 바로 쓸 수 있어요. 다른 목소리는 준비될 때까지 기본 알림음으로 알려드려요.</Text>
       ) : null}
       {error && <Text style={type.body}>{error}</Text>}
-    </Card>
+    </>
   );
 }
 const styles = StyleSheet.create({
-  heading: { flexDirection: 'row', alignItems: 'center', gap: space.m },
-  headingText: { flex: 1, gap: space.s },
-  voices: { gap: space.s },
-  row: { flexDirection: 'row', alignItems: 'center', borderRadius: round.control, backgroundColor: palette.grey100 },
-  selectedRow: { backgroundColor: tone.accentWell },
-  selectedName: { color: tone.accentText },
-  choice: { flex: 1, padding: space.m },
-  voiceText: { flex: 1 },
-  preview: { width: 56, minHeight: 56, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
-  previewIcon: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  preview: { width: 48, height: 48, borderRadius: round.control, alignItems: 'center', justifyContent: 'center', backgroundColor: tone.page },
+  pressed: { backgroundColor: tone.pressed },
 });

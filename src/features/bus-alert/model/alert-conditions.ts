@@ -20,21 +20,22 @@ export function describeDays(days: number[]) {
   return WEEKDAY_ORDER.filter((day) => days.includes(day)).map((day) => WEEKDAYS[day]).join('·');
 }
 
-/** 버스·지하철 목록이 같은 한 줄로 알림을 받는 때와 장소를 보여준다. */
-export function alertConditions(alert: Conditions) {
+/** 언제, 어디에서, 얼마나 자주 알리는지 한 문장으로 설명한다. place는 '유한대학교 정류장'처럼 부르는 이름이다. */
+export function alertConditions(alert: Conditions, place: string) {
   const days = describeDays(alert.days);
   const lead = alert.thresholdMinutes === 60 ? '1시간' : `${alert.thresholdMinutes}분`;
+  const repeat = alert.repeatMinutes === 0 ? '한 번' : `${alert.repeatMinutes ?? 5}분마다 반복해서`;
   return [
     ...(alert.scheduledEnabled !== false
       ? [{
           kind: 'time' as const,
-          text: `${days} ${alert.startTime}–${alert.endTime} · ${lead} 전`,
+          text: `${days} ${alert.startTime}부터 ${alert.endTime}까지, 도착 ${lead} 전에 알림을 보내요.`,
         }]
       : []),
     ...(alert.proximityEnabled
       ? [{
           kind: 'location' as const,
-          text: `${days} ${alert.radius ?? 200}m 안 · ${alert.repeatMinutes === 0 ? '한 번만' : `${alert.repeatMinutes ?? 5}분마다`}`,
+          text: `${days} ${place} ${alert.radius ?? 200}m 안에 있으면 ${repeat} 알림을 보내요.`,
         }]
       : []),
   ];

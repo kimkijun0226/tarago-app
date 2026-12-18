@@ -16,3 +16,19 @@ export const LINE_COLORS: Record<string, string> = {
   수인분당선: '#F5A200',
   공항철도: '#0090D2',
 };
+
+/** 주요 노선 목록과 서버 응답에 색이 없는 수도권 노선의 공식 표시색. 지도 밖 화면에서만 쓴다. */
+const MORE_LINE_COLORS: Record<string, string> = {
+  경춘선: '#0C8E72',
+  경강선: '#0054A6',
+  서해선: '#81A914',
+  신림선: '#6789CA',
+  용인경전철: '#56AD2D',
+  의정부경전철: '#FDA600',
+  우이신설선: '#B0CE18',
+  김포도시철도: '#A17800',
+  'GTX-A': '#9A6292',
+};
+
+export const subwayLineColor = (lineName: string, serverColor?: string): string | undefined =>
+  LINE_COLORS[lineName] ?? serverColor ?? MORE_LINE_COLORS[lineName];

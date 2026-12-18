@@ -3,8 +3,11 @@ import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { router, useGlobalSearchParams, usePathname, useRootNavigationState } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
+import { tone } from '@/shared/ui/design';
 import { appColors } from '@/shared/ui/theme';
 import { useAppStore } from '@/shared/model/app-store';
+
+const PLAIN_SCREEN = { backgroundColor: tone.page } as const;
 
 /**
  * iOS·Android에서 지도와 알림 화면을 네이티브 탭으로 연결한다.
@@ -26,9 +29,11 @@ export default function TabsLayout() {
   /** 검색이나 상세 시트가 열려 앱 탭을 숨겨야 하는지 나타내는 공용 UI 값이다. */
   const isMapTabHidden = useAppStore((state) => state.isMapTabHidden);
 
+  const isAlertEditorOpen = useAppStore((state) => state.isAlertEditorOpen);
+
   return (
     <NativeTabs
-      hidden={pathname === '/' && isMapTabHidden}
+      hidden={(pathname === '/' && isMapTabHidden) || (pathname === '/alerts' && isAlertEditorOpen)}
       tintColor={appColors.accent}
       backgroundColor={appColors.surface}
       disableTransparentOnScrollEdge
@@ -43,18 +48,18 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} md="map" />
       </NativeTabs.Trigger>
 
-      <NativeTabs.Trigger name="alerts" disableAutomaticContentInsets>
+      <NativeTabs.Trigger name="alerts" disableAutomaticContentInsets contentStyle={PLAIN_SCREEN}>
         <NativeTabs.Trigger.Label>알림</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: 'bell', selected: 'bell.fill' }}
           md="notifications"
         />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="widgets" disableAutomaticContentInsets>
+      <NativeTabs.Trigger name="widgets" disableAutomaticContentInsets contentStyle={PLAIN_SCREEN}>
         <NativeTabs.Trigger.Label>즐겨찾기</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'star', selected: 'star.fill' }} md="star" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="feedback" disableAutomaticContentInsets>
+      <NativeTabs.Trigger name="feedback" disableAutomaticContentInsets contentStyle={PLAIN_SCREEN}>
         <NativeTabs.Trigger.Label>의견 보내기</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: 'bubble.left', selected: 'bubble.left.fill' }}

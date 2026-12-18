@@ -4,18 +4,18 @@ import { AlertArrivalTimes, AlertTodayControl } from '@/features/bus-alert/ui/al
 import {
   AlertNotice,
   SavedAlertCard,
-  EmptyAlertCard,
 } from '@/features/bus-alert/ui/alert-components';
 import { alertConditions } from '@/features/bus-alert/model/alert-conditions';
 import type { ComponentProps } from 'react';
 import { useMinute } from '@/features/bus-alert/model/use-minute';
 import { notificationPause } from '@/features/bus-alert/model/notification-actions';
-import { LINE_COLORS } from '../model/subway-line-colors';
+import { LINE_COLORS, subwayLineColor } from '../model/subway-line-colors';
 import { useSubwayStation } from '../model/use-subway-station';
 import { useSubwayAlertPresentation } from '../model/use-subway-alert-presentation';
 import { subwayAlertSubtitle } from '../model/subway-direction';
 import type { SubwayAlert } from '../model/subway-alert';
 import type { useSubwayAlertScreen } from '../model/use-subway-alert-screen';
+import type { AlertFlowProps } from '@/features/bus-alert/ui/alert-setup-flow';
 import { SubwayAlertEditor } from './subway-alert-editor';
 
 /** 공통 알림 페이지 안에서 지하철 목록·편집 내용만 렌더한다. */
@@ -25,9 +25,10 @@ export function SubwayAlertsPanel({
   scrollableRef,
   onDragActive,
   dismissVersion,
-  onScheduleReady,
+  flow,
 }: {
-  onScheduleReady?: () => void;
+  /** 초안을 편집할 때만 넘긴다. */
+  flow?: AlertFlowProps;
   state: ReturnType<typeof useSubwayAlertScreen>;
   all?: boolean;
   scrollableRef?: import('react-native-reanimated').AnimatedRef<import('react-native').ScrollView>;
@@ -35,7 +36,6 @@ export function SubwayAlertsPanel({
   dismissVersion?: number;
 }) {
   const { draft, busy, list, kind: selectedKind } = state;
-  const kind = selectedKind;
   const visibleAlerts = all ? (list.data ?? []) : state.visibleAlerts;
   const hasActiveAlerts = list.data?.some(
     (a) => a.enabled && (a.scheduledEnabled !== false || a.proximityEnabled),
@@ -56,19 +56,14 @@ export function SubwayAlertsPanel({
           {warning}
         </AlertNotice>
       )}
-      {draft ? (
-        <>
-          <SubwayAlertEditor
-            draft={draft}
-            setDraft={state.setDraft}
-            threshold={state.threshold}
-            setThreshold={state.setThreshold}
-            disabled={busy}
-            onScheduleReady={onScheduleReady}
-          />
-        </>
-      ) : !all ? (
-        <EmptyAlertCard transport="subway" kind={kind} disabled={busy} />
+      {draft && flow ? (
+        <SubwayAlertEditor
+          draft={draft}
+          setDraft={state.setDraft}
+          threshold={state.threshold}
+          setThreshold={state.setThreshold}
+          {...flow}
+        />
       ) : list.isPending ? (
         <ListSkeleton variant="alert" />
       ) : (
@@ -86,7 +81,7 @@ export function SubwayAlertsPanel({
                   onLongPress={beginEditing}
                   alert={alert}
                   kind={kind}
-                  conditions={alertConditions(alert)}
+                  conditions={alertConditions(alert, `${alert.stationName.replace(/역$/, '')}역`)}
                   notice={alert.enabled && state.pushStatus?.ready === false ? '알림 연결이 필요해요' : undefined}
                   enabled={alert.enabled}
                   busy={busy}
@@ -109,7 +104,7 @@ function SubwaySavedCard({
   ...props
 }: { alert: SubwayAlert; kind: 'time' | 'location' } & Omit<
   ComponentProps<typeof SavedAlertCard>,
-  'routeName' | 'color' | 'place' | 'heading' | 'arrivalTime' | 'arrivalDetails' | 'pausedToday' | 'transport' | 'todayControl'
+  'routeName' | 'color' | 'place' | 'heading' | 'arrivalTime' | 'pausedToday' | 'transport' | 'todayControl'
 >) {
   const presentation = useSubwayAlertPresentation(alert);
   const lineName = alert.lineName ?? alert.lineId;
@@ -124,13 +119,12 @@ function SubwaySavedCard({
         <AlertTodayControl transport="subway" alert={alert} kind={kind} busy={props.busy} editing={props.editing} />
       }
       routeName={lineName}
-      color={LINE_COLORS[lineName] ?? station.data?.lines.find((line) => line.lineId === alert.lineId)?.color}
+      color={subwayLineColor(lineName, station.data?.lines.find((line) => line.lineId === alert.lineId)?.color)}
       place={`${alert.stationName.replace(/역$/, '')}역`}
       // 노선은 이름표가 보여주므로 방면과 행선지만 남긴다.
       heading={subwayAlertSubtitle(presentation).split(' · ').slice(1).join(' · ').replace(' · 모든 행선지', '')}
       pausedToday={Boolean(notificationPause(alert.notificationControl, kind, now))}
       arrivalTime={<AlertArrivalTimes transport="subway" alert={alert} kind={kind} />}
-      arrivalDetails={<AlertArrivalTimes detail transport="subway" alert={alert} kind={kind} />}
     />
   );
 }

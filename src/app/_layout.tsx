@@ -12,6 +12,7 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { RecoveryOverlay } from '@/shared/ui/recovery-overlay';
 import { AlertRuntime } from '@/features/bus-alert/ui/alert-runtime';
 import { appColors } from '@/shared/ui/theme';
+import { tone } from '@/shared/ui/design';
 import { queryClient } from '@/shared/lib/query-client';
 
 SplashScreen.preventAutoHideAsync();
@@ -73,6 +74,8 @@ export default function RootLayout() {
               animation: 'default',
               gestureEnabled: true,
               fullScreenGestureEnabled: false,
+              // 안전 영역 바깥까지 화면과 같은 흰색으로 이어지게 한다.
+              contentStyle: { backgroundColor: tone.page },
             }}
           >
             <Stack.Screen name="(tabs)" />

@@ -31,6 +31,9 @@ type AppState = {
   collapseMapSheets: () => void;
   isMapTabHidden: boolean;
   setMapTabHidden: (hidden: boolean) => void;
+  /** 알림 탭 안에서 알림을 추가하거나 고치는 중이면 탭 막대를 숨긴다. */
+  isAlertEditorOpen: boolean;
+  setAlertEditorOpen: (open: boolean) => void;
 
   /** 위치 접근 감지·알림 응답 처리 중 발생한 최근 오류. null은 오류 없음. */
   alertRuntimeError: string | null;
@@ -78,6 +81,8 @@ export const useAppStore = create<AppState>()((set) => ({
     set((state) => ({ mapSheetCollapseRequest: state.mapSheetCollapseRequest + 1 })),
   isMapTabHidden: false,
   setMapTabHidden: (hidden) => set({ isMapTabHidden: hidden }),
+  isAlertEditorOpen: false,
+  setAlertEditorOpen: (open) => set({ isAlertEditorOpen: open }),
 
   alertRuntimeError: null,
   setAlertRuntimeError: (error) => set({ alertRuntimeError: error }),

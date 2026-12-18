@@ -13,20 +13,22 @@ export const round = { card: 24, control: 16, inner: 8 } as const;
 
 const font = { includeFontPadding: false } as const;
 
-/** 설명 16을 기준으로 16 → 20 → 28을 쓰고, 남은 시간만 24로 따로 키운다. */
+/** 설명 16을 기준으로 16 → 20 → 28을 쓴다. 시간은 26으로 키우고, 시간에 붙는 정류장 수만 13으로 줄인다. */
 export const type = StyleSheet.create({
   display: { ...font, fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.6, color: p.grey900 },
   title: { ...font, fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3, color: p.grey900 },
   strong: { ...font, fontSize: 16, lineHeight: 24, fontWeight: '600', color: p.grey800 },
   body: { ...font, fontSize: 16, lineHeight: 24, fontWeight: '400', color: p.grey700 },
-  time: { ...font, fontSize: 24, lineHeight: 32, fontWeight: '700', letterSpacing: -0.4, color: p.grey900, fontVariant: ['tabular-nums'] },
+  time: { ...font, fontSize: 26, lineHeight: 32, fontWeight: '700', letterSpacing: -0.6, color: p.grey900, fontVariant: ['tabular-nums'] },
+  unit: { ...font, fontSize: 16, fontWeight: '600', letterSpacing: 0, color: p.grey900 },
+  small: { ...font, fontSize: 13, lineHeight: 20, fontWeight: '500', color: p.grey600, fontVariant: ['tabular-nums'] },
   number: { ...font, fontSize: 20, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3, color: p.grey900, fontVariant: ['tabular-nums'] },
 });
 
-/** 회색 바탕 위 흰 카드, 카드 안의 옅은 회색 칸으로 깊이를 나타낸다. 테두리와 그림자는 쓰지 않는다. */
+/** 흰 바탕에 아주 옅은 회색 면 하나만 얹는다. 강조색은 지도와 같은 파랑 하나이고, 노선 색은 아이콘과 원에만 쓴다. */
 export const tone = {
-  page: p.grey100,
-  card: p.white,
+  page: p.white,
+  card: p.grey50,
   well: p.grey100,
   pressed: p.grey200,
   accent: p.blue500,
@@ -35,6 +37,6 @@ export const tone = {
   accentWell: p.blue50,
   muted: p.grey400,
   danger: '#E42939',
-  dangerWell: p.red50,
+  dangerWell: '#FFECEE',
   onAccent: p.white,
 } as const;

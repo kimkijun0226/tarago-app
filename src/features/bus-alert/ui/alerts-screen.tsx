@@ -1,5 +1,5 @@
 import { space, tone } from '@/shared/ui/design';
-import { BottomBar, Button, IconButton, Result } from '@/shared/ui/tds';
+import { IconButton, Result } from '@/shared/ui/tds';
 import { EdgeBack } from '@/shared/ui/edge-back';
 import { ArrivalTimeRefresh } from '@/shared/ui/arrival-time-entrance';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
@@ -16,7 +16,7 @@ import { AlertKindSelector } from './alert-kind-selector';
 import { AppHeader } from '@/shared/ui/app-header';
 import Animated, { Easing, ReduceMotion, useAnimatedRef, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAppStore } from '@/shared/model/app-store';
 import { ActivityIndicator, BackHandler, Image, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -31,12 +31,12 @@ import { alertConditions } from '../model/alert-conditions';
 import { AlertArrivalTimes, AlertTodayControl } from './alert-arrival-times';
 import { useAlertScreen } from '../model/use-alert-screen';
 import { AlertEditorForm } from './alert-editor-form';
+import type { AlertFlowProps } from './alert-setup-flow';
+import { SetupHeader } from '@/shared/ui/setup-header';
 import { AlertHistoryBell } from './alert-history-bell';
 import {
   AlertNotice,
-  AlertPageHeader,
   SavedAlertCard,
-  EmptyAlertCard,
 } from './alert-components';
 
 /** 교통수단은 로컬 선택으로 전환하고 헤더·스크롤 컨테이너를 유지한다. */
@@ -58,11 +58,14 @@ export function AlertsScreenContent({
   initialSubwayDraft?: SubwayAlertDraft | null;
 }) {
   const [adding, setAdding] = useState(false);
-  /** 새 예약은 질문에 모두 답한 뒤에만 저장 버튼을 보여준다. */
-  const [scheduleReady, setScheduleReady] = useState(false);
-  const onScheduleReady = useCallback(() => setScheduleReady(true), []);
-  const editorScroll = useRef<ScrollView>(null);
-  const editorContent = useRef({ editing: false, height: 0 });
+  /** 조건을 묻는 화면 안에서 이전 질문으로 돌아가고, 첫 화면에서만 전체를 닫는다. */
+  const flowBack = useRef<(() => boolean) | null>(null);
+  const [firstPage, setFirstPage] = useState(true);
+  // 지도에서 이어진 화면은 질문을 넘기는 밀기 동작 하나로 지도까지 돌아간다.
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (stackEditor) navigation.setOptions({ gestureEnabled: false });
+  }, [navigation, stackEditor]);
   const menu = useAppStore((s) => s.alertMenu);
   const setMenu = useAppStore((s) => s.setAlertMenu);
   const [transport, setTransport] = useState(initialTransport ?? menu.transport);
@@ -97,7 +100,7 @@ export function AlertsScreenContent({
   const setBusDraft = bus.setDraft,
     setSubwayDraft = subway.setDraft;
   const closeEditor = useCallback(() => {
-    setScheduleReady(false);
+    setFirstPage(true);
     if (stackEditor) {
       if (router.canGoBack()) router.back();
       else router.replace('/');
@@ -148,7 +151,7 @@ export function AlertsScreenContent({
           }
           return false;
         }
-        closeEditor();
+        if (!flowBack.current?.()) closeEditor();
         return true;
       });
       return () => listener.remove();
@@ -197,12 +200,18 @@ export function AlertsScreenContent({
     setDismissVersion((version) => version + 1);
     setAdding(true);
   };
+  const editorVisible = adding || editing;
+  // 질문에 답하는 동안에는 탭 막대가 저장 버튼과 겹치지 않게 숨긴다.
+  const setEditorOpen = useAppStore((state) => state.setAlertEditorOpen);
+  useFocusEffect(
+    useCallback(() => {
+      if (stackEditor) return;
+      setEditorOpen(editorVisible);
+      return () => setEditorOpen(false);
+    }, [stackEditor, editorVisible, setEditorOpen]),
+  );
   const listPending = transport === 'bus' ? bus.isPending : subway.list.isPending;
   const listError = transport === 'bus' ? bus.isError : subway.list.isError;
-  const editorVisible = adding || editing;
-  const draft = transport === 'bus' ? bus.draft : subway.draft;
-  const scheduled = draft?.scheduledEnabled ?? kind === 'time';
-  const canSave = editing && (!scheduled || Boolean(draft?.id) || scheduleReady);
   const list = (
     <View
       style={styles.flex}
@@ -323,76 +332,51 @@ export function AlertsScreenContent({
       </SafeAreaView>
     </View>
   );
+  const remove = () => {
+    if (transport === 'bus') {
+      const alert = bus.alerts.find((item) => item.id === bus.draft?.id);
+      if (alert) bus.removeAlert(alert);
+    } else {
+      const alert = subway.list.data?.find((item) => item.id === subway.draft?.id);
+      if (alert) subway.deleteAlert(alert);
+    }
+  };
+  const saved = Boolean(transport === 'bus' ? bus.draft?.id : subway.draft?.id);
+  const flow: AlertFlowProps = {
+    busy,
+    onClose: closeEditor,
+    onDelete: saved ? remove : undefined,
+    onSave: () => void (transport === 'bus' ? bus.submit() : subway.submit()),
+    backRef: flowBack,
+    onFirstPage: setFirstPage,
+    swipeToClose: stackEditor,
+  };
   const editor = (
-    <EdgeBack enabled={!stackEditor && !busy} onBack={closeEditor} revealBehind={!stackEditor}>
-    <SafeAreaView style={styles.page} edges={{ top: true, left: true, right: true, bottom: true }}>
-      <View style={styles.header}>
-        <AlertPageHeader
-          transport={transport}
-          kind={kind}
-          editing={editing}
-          saved={Boolean(transport === 'bus' ? bus.draft?.id : subway.draft?.id)}
-          busy={busy}
-          onBack={closeEditor}
-          onDelete={
-            transport === 'bus'
-              ? bus.draft?.id
-                ? () => {
-                    const alert = bus.alerts.find((item) => item.id === bus.draft?.id);
-                    if (alert) bus.removeAlert(alert);
-                  }
-                : undefined
-              : subway.draft?.id
-                ? () => {
-                    const alert = subway.list.data?.find((item) => item.id === subway.draft?.id);
-                    if (alert) subway.deleteAlert(alert);
-                  }
-                : undefined
-          }
-        />
-      </View>
-      <ScrollView
-        ref={editorScroll}
-        onContentSizeChange={(_, height) => {
-          const previous = editorContent.current;
-          editorContent.current = { editing, height };
-          // 새 질문이 추가될 때만 이동하고 입력·선택 스타일 변경은 스크롤을 건드리지 않는다.
-          if (editing && previous.editing && height > previous.height + 48) {
-            requestAnimationFrame(() => editorScroll.current?.scrollToEnd({ animated: true }));
-          }
-        }}
-        style={styles.flex}
-        contentInsetAdjustmentBehavior="never"
-        contentContainerStyle={styles.content}
-        automaticallyAdjustKeyboardInsets
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
+    <EdgeBack enabled={!stackEditor && !busy && firstPage} onBack={closeEditor} revealBehind={!stackEditor} background={tone.page}>
+      <SafeAreaView style={styles.page} edges={{ top: true, left: true, right: true, bottom: true }}>
         {!editing ? (
-          <AlertKindSelector
-            transport={transport}
-            disabled={busy}
-            onChange={(value) => {
-              if (transport === 'bus') bus.selectKind(value);
-              else subway.selectKind(value);
-            }}
-          />
+          <>
+            <SetupHeader
+              title="알림 추가"
+              onBack={closeEditor}
+              disabled={busy}
+              steps={{ labels: ['종류', transport === 'bus' ? '정류소' : '역', transport === 'bus' ? '버스' : '방면', '조건', '확인'], current: 0 }}
+            />
+            <AlertKindSelector
+              disabled={busy}
+              onChange={(nextTransport, nextKind) => {
+                setTransport(nextTransport);
+                if (nextTransport === 'bus') bus.selectKind(nextKind);
+                else subway.selectKind(nextKind);
+              }}
+            />
+          </>
         ) : transport === 'bus' ? (
-          <BusAlertsPanel state={bus} onScheduleReady={onScheduleReady} />
+          <BusAlertsPanel state={bus} flow={flow} />
         ) : (
-          <SubwayAlertsPanel state={subway} onScheduleReady={onScheduleReady} />
+          <SubwayAlertsPanel state={subway} flow={flow} />
         )}
-      </ScrollView>
-      {canSave && (
-        <BottomBar>
-          <Button
-            title={draft?.id ? '변경 사항 저장' : '알림 저장'}
-            busy={busy}
-            onPress={() => void (transport === 'bus' ? bus.submit() : subway.submit())}
-          />
-        </BottomBar>
-      )}
-    </SafeAreaView>
+      </SafeAreaView>
     </EdgeBack>
   );
   if (stackEditor) return editorVisible ? editor : list;
@@ -410,9 +394,10 @@ function BusAlertsPanel({
   scrollableRef,
   onDragActive,
   dismissVersion,
-  onScheduleReady,
+  flow,
 }: {
-  onScheduleReady?: () => void;
+  /** 초안을 편집할 때만 넘긴다. */
+  flow?: AlertFlowProps;
   state: ReturnType<typeof useAlertScreen>;
   all?: boolean;
   scrollableRef?: import('react-native-reanimated').AnimatedRef<ScrollView>;
@@ -445,20 +430,15 @@ function BusAlertsPanel({
           {warning}
         </AlertNotice>
       )}
-      {draft ? (
-        <>
-          <AlertEditorForm
-            draft={draft}
-            setDraft={state.setDraft}
-            kind={kind}
-            threshold={state.threshold}
-            setThreshold={state.setThreshold}
-            disabled={busy}
-            onScheduleReady={onScheduleReady}
-          />
-        </>
-      ) : !all ? (
-        <EmptyAlertCard transport="bus" kind={kind} disabled={busy} />
+      {draft && flow ? (
+        <AlertEditorForm
+          draft={draft}
+          setDraft={state.setDraft}
+          kind={kind}
+          threshold={state.threshold}
+          setThreshold={state.setThreshold}
+          {...flow}
+        />
       ) : state.isPending ? (
         <ListSkeleton variant="alert" />
       ) : (
@@ -508,11 +488,10 @@ function BusSavedCard({ alert, kind, ...props }: { alert: BusAlert; kind: 'time'
       place={alert.stop.name}
       // 방면을 모를 때만 정류소 번호로 반대편 정류소와 구분한다.
       heading={direction ? `${direction} 방면` : stopNumber ? `정류소 ${stopNumber}` : undefined}
-      conditions={alertConditions(alert)}
+      conditions={alertConditions(alert, `${alert.stop.name} 정류장`)}
       enabled={alert.enabled}
       pausedToday={Boolean(notificationPause(alert.notificationControl, kind, now))}
       arrivalTime={<AlertArrivalTimes transport="bus" alert={alert} kind={kind} />}
-      arrivalDetails={<AlertArrivalTimes detail transport="bus" alert={alert} kind={kind} />}
       todayControl={<AlertTodayControl transport="bus" alert={alert} kind={kind} busy={props.busy} editing={props.editing} />}
     />
   );

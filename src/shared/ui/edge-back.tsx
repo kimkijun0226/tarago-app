@@ -8,11 +8,12 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { appColors } from './theme';
 
 /** Follow the finger on iOS when the current screen owns its back state. */
-export function EdgeBack({ children, onBack, enabled = true, revealBehind = false }: {
+export function EdgeBack({ children, onBack, enabled = true, revealBehind = false, background }: {
   children: ReactNode;
   onBack: () => void;
   enabled?: boolean;
   revealBehind?: boolean;
+  background?: string;
 }) {
   const { width } = useWindowDimensions();
   const offset = useSharedValue(0);
@@ -61,7 +62,7 @@ export function EdgeBack({ children, onBack, enabled = true, revealBehind = fals
   if (Platform.OS !== 'ios') return children;
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View collapsable={false} style={[styles.background, revealBehind && styles.transparent]}>
+      <Animated.View collapsable={false} style={[styles.background, background ? { backgroundColor: background } : null, revealBehind && styles.transparent]}>
         <Animated.View style={[styles.content, position]}>{children}</Animated.View>
       </Animated.View>
     </GestureDetector>

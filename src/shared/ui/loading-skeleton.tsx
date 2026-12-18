@@ -1,4 +1,5 @@
 import { StyleSheet, View, type DimensionValue } from 'react-native';
+import { tone } from './design';
 import { appColors as c } from './theme';
 
 /** 실제 콘텐츠의 자리를 유지하는 비대화형 표시이며 재조회 중에는 기존 콘텐츠를 대체하지 않는다. */
@@ -42,14 +43,15 @@ export function ListSkeleton({
         >
           {variant === 'alert' ? (
             <>
-              <View style={[s.inline, { minHeight: 56 }]}>
+              <View style={[s.inline, { minHeight: 48, gap: 16 }]}>
                 <SkeletonBlock width={48} height={48} />
                 <View style={[s.copy, { gap: 8 }]}>
                   <SkeletonBlock width="72%" height={20} />
                   <SkeletonBlock width="56%" height={16} />
                 </View>
-                <SkeletonBlock width={80} height={24} />
+                <SkeletonBlock width={52} height={32} />
               </View>
+              <SkeletonBlock width="56%" height={32} />
             </>
           ) : variant === 'arrival' ? (
             <>
@@ -131,10 +133,10 @@ const s = StyleSheet.create({
   arrival: { minHeight: 69, paddingVertical: 9, gap: 4 },
   alert: {
     padding: 16,
-    gap: 8,
+    gap: 16,
     borderBottomWidth: 0,
     borderRadius: 24,
-    backgroundColor: c.surface,
+    backgroundColor: tone.card,
   },
   history: {
     minHeight: 120,
@@ -142,7 +144,7 @@ const s = StyleSheet.create({
     gap: 16,
     borderBottomWidth: 0,
     borderRadius: 24,
-    backgroundColor: c.surface,
+    backgroundColor: tone.card,
   },
   route: { minHeight: 56, paddingVertical: 8 },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 20 },

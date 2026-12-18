@@ -1,103 +1,109 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
-import { AlertSetupNote } from '@/features/bus-alert/ui/alert-components';
-import { RevealSection } from '@/shared/ui/reveal-section';
-import { AlertVoiceField } from '@/features/bus-alert/ui/alert-voice-field';
-import { SubwayAlertDirectionFields } from './subway-alert-direction-fields';
-import { AlertTargetSummary } from '@/features/bus-alert/ui/alert-target-summary';
-import { AlertLocationFields } from '@/features/bus-alert/ui/alert-location-fields';
-import { AlertScheduleFields } from '@/features/bus-alert/ui/alert-schedule-fields';
+import type { Dispatch, SetStateAction } from 'react';
+import { ListSkeleton } from '@/shared/ui/loading-skeleton';
+import { SetupPage } from '@/shared/ui/setup-pager';
+import { Button } from '@/shared/ui/tds';
+import { AlertSetupFlow, type AlertFlowProps, type AlertQuestion } from '@/features/bus-alert/ui/alert-setup-flow';
+import { destinationLabel, hasSubwayExpress, stationLabel, subwayAlertOptions } from '../model/subway-direction';
 import { useSubwayAlertPresentation } from '../model/use-subway-alert-presentation';
-import { subwayAlertSubtitle } from '../model/subway-direction';
 import type { SubwayAlertDraft } from '../model/use-subway-alert-screen';
+import { useSubwayArrivals } from '../model/use-subway-arrivals';
+import { useSubwayStation, useSubwayTimetable } from '../model/use-subway-station';
+import { SubwayDirectionChoices, SubwayTrainPage, type SubwayTarget } from './subway-destination-picker';
 
-export function SubwayAlertEditor({
-  draft,
-  setDraft,
-  threshold,
-  setThreshold,
-  disabled,
-  onScheduleReady,
-}: {
+/** 지하철 알림의 입력 UI. 방면은 지도에서 고르고, 어떤 열차를 볼지부터 묻는다. */
+export function SubwayAlertEditor({ draft, setDraft, threshold, setThreshold, ...flow }: AlertFlowProps & {
   draft: SubwayAlertDraft;
   setDraft: Dispatch<SetStateAction<SubwayAlertDraft | null>>;
   threshold: string;
   setThreshold: (value: string) => void;
-  disabled: boolean;
-  onScheduleReady?: () => void;
 }) {
   const presentation = useSubwayAlertPresentation(draft);
-  const [scheduleComplete, setScheduleComplete] = useState(Boolean(draft.id));
-  const showSchedule = draft.scheduledEnabled !== false;
-  const showLocation = Boolean(draft.proximityEnabled);
-  return (
-    <>
-      <RevealSection order={0}>
-        <AlertTargetSummary
-          transport="subway"
-          title={draft.stationName}
-          subtitle={subwayAlertSubtitle(presentation)}
-        />
-      </RevealSection>
-
-      <RevealSection order={1}>
-        <SubwayAlertDirectionFields draft={draft} setDraft={setDraft} disabled={disabled} />
-      </RevealSection>
-      {showSchedule && (
-        <AlertScheduleFields
-          transport="subway"
-          value={draft}
-          onComplete={() => {
-            setScheduleComplete(true);
-            onScheduleReady?.();
-          }}
-          order={2}
-          disabled={disabled}
-          threshold={threshold}
-          onThresholdChange={setThreshold}
-          onChange={(value) =>
-            setDraft(
-              (current) =>
-                current && {
-                  ...current,
-                  ...value,
-                  notificationStages: value.notificationStages ?? [],
-                },
-            )
-          }
-        />
-      )}
-      {showLocation && (
-        <RevealSection order={showSchedule ? 5 : 2}>
-          <AlertLocationFields
-            days={draft.days}
-            radius={draft.radius ?? 200}
-            disabled={disabled}
-            showDays={!showSchedule}
-            repeatMinutes={draft.repeatMinutes ?? 5}
-            onRepeatMinutesChange={(repeatMinutes) => setDraft({ ...draft, repeatMinutes })}
-            onDaysChange={(days) => setDraft({ ...draft, days })}
-            onRadiusChange={(radius) => setDraft({ ...draft, radius })}
+  const station = useSubwayStation(draft.stationName);
+  const timetable = useSubwayTimetable(draft.stationName, draft.lineId, 'today');
+  const live = useSubwayArrivals(draft.stationName);
+  const line = station.data?.lines.find((item) => item.lineId === draft.lineId);
+  const arrivals = live.data?.arrivals ?? [];
+  const options = subwayAlertOptions(line, arrivals, timetable.data?.directions, draft);
+  const loading = options.length <= 1 && (station.isLoading || timetable.isLoading || live.isLoading);
+  const status = loading ? (
+    <ListSkeleton rows={3} />
+  ) : options.length <= 1 ? (
+    <Button
+      variant="weak"
+      title="열차 정보 다시 조회"
+      onPress={() => {
+        void station.refetch();
+        void timetable.refetch();
+        void live.refetch();
+      }}
+    />
+  ) : null;
+  const change = (patch: Partial<SubwayTarget>) =>
+    setDraft((current) => current && ({ ...current, destination: undefined, ...patch }));
+  const names = draft.destinations ?? (draft.destination ? [draft.destination] : []);
+  const trains = names.length
+    ? `${destinationLabel(names[0])}${names.length > 1 ? ` 외 ${names.length - 1}곳` : ''}`
+    : draft.expressOnly ? '급행만' : '모든 열차';
+  const extra: AlertQuestion[] = [
+    {
+      key: 'direction',
+      label: '방면',
+      cardOnly: true,
+      value: draft.direction === 'all'
+        ? '모든 방면'
+        : presentation.nextStationName ? stationLabel(presentation.nextStationName) : draft.direction,
+      icon: { ios: 'signpost.right', android: 'signpost' },
+      page: ({ eyebrow, answer }) => (
+        <SetupPage eyebrow={eyebrow} title="어느 방면으로 가나요?">
+          <SubwayDirectionChoices
+            options={options}
+            value={draft.direction}
+            disabled={flow.busy}
+            onSelect={(target) => {
+              change({ expressOnly: undefined, destinations: undefined, ...target });
+              answer();
+            }}
           />
-        </RevealSection>
-      )}
-      {(!showSchedule || scheduleComplete) && (
-        <>
-          <RevealSection order={6}>
-            <AlertVoiceField
-              profile={draft.voiceProfile ?? 'clear-young'}
-              onProfileChange={(voiceProfile) =>
-                setDraft((current) => current && { ...current, voiceProfile })
-              }
-              enabled={draft.voiceEnabled ?? Boolean(draft.id)}
-              disabled={disabled}
-              onChange={(voiceEnabled) =>
-                setDraft((current) => current && { ...current, voiceEnabled })
-              }
-            />
-          </RevealSection>
-          <AlertSetupNote scheduled={showSchedule} proximity={showLocation} />
-        </>
-      )}
-    </>
+          {status}
+        </SetupPage>
+      ),
+    },
+    ...(draft.direction === 'all' ? [] : [{
+      key: 'train',
+      label: '열차',
+      value: names.length && draft.expressOnly ? `${trains} 급행` : trains,
+      icon: { ios: 'tram', android: 'train' },
+      page: ({ eyebrow, answered, answer }) => (
+        <SubwayTrainPage
+          eyebrow={eyebrow}
+          options={options}
+          direction={draft.direction}
+          value={answered ? draft : undefined}
+          express={hasSubwayExpress(line, arrivals, timetable.data?.directions, { direction: draft.direction })}
+          disabled={flow.busy}
+          status={status}
+          onSelect={(next) => {
+            change(next);
+            answer();
+          }}
+        />
+      ),
+    } satisfies AlertQuestion]),
+  ];
+  const name = `${draft.stationName.replace(/역$/, '')}역`;
+  return (
+    <AlertSetupFlow
+      {...flow}
+      transport="subway"
+      target={`${name} · ${draft.lineName ?? draft.lineId}`}
+      place={name}
+      settings={draft}
+      scheduled={draft.scheduledEnabled !== false}
+      proximity={Boolean(draft.proximityEnabled)}
+      threshold={threshold}
+      onThresholdChange={setThreshold}
+      onChange={(patch) => setDraft((current) => current && ({ ...current, ...patch } as SubwayAlertDraft))}
+      extra={extra}
+    />
   );
 }

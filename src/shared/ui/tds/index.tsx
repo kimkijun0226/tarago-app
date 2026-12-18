@@ -1,4 +1,5 @@
 /** @fileoverview 지도 밖 화면이 공유하는 컴포넌트. 상태 저장이나 데이터 조회는 하지 않는다. */
+import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -11,7 +12,7 @@ export { palette, typography } from './tokens';
 const timing = { duration: 200, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System };
 type SymbolName = ComponentProps<typeof SymbolView>['name'];
 
-/** 화면의 내용을 묶는 흰 카드. */
+/** 화면의 내용을 묶는 카드. */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return <View style={[s.card, style]}>{children}</View>;
 }
@@ -131,13 +132,11 @@ export function ListRow({ left, title, description, right, arrow, large = false,
 }
 
 /** 여러 값 중 하나를 고르는 조작부. 트랙 16, 안쪽 여백 8, 선택 표시 8로 모서리 중심이 일치한다. */
-export function SegmentedControl<T extends string | number>({ options, value, onChange, disabled, inverted = false }: {
+export function SegmentedControl<T extends string | number>({ options, value, onChange, disabled }: {
   options: readonly { value: T; label: string; icon?: (color: string) => ReactNode }[];
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
-  /** 회색 화면 위에서는 트랙을 한 단계 진하게 쓴다. */
-  inverted?: boolean;
 }) {
   const [width, setWidth] = useState(0);
   const selectedIndex = options.findIndex((option) => option.value === value);
@@ -150,7 +149,7 @@ export function SegmentedControl<T extends string | number>({ options, value, on
     <View
       accessibilityRole="tablist"
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      style={[s.track, { backgroundColor: inverted ? p.grey200 : tone.well, opacity: disabled ? 0.5 : 1 }]}
+      style={[s.track, { backgroundColor: tone.well, opacity: disabled ? 0.5 : 1 }]}
     >
       {item > 0 && selectedIndex >= 0 && <Animated.View style={[s.thumb, { width: item }, thumb]} />}
       {options.map((option) => {
@@ -193,7 +192,10 @@ export function Switch({ value, onChange, disabled, label, color = tone.accent, 
       disabled={disabled}
       onLongPress={onLongPress}
       delayLongPress={300}
-      onPress={() => onChange(!value)}
+      onPress={() => {
+        void Haptics.selectionAsync().catch(() => undefined);
+        onChange(!value);
+      }}
       hitSlop={space.s}
       style={[s.switch, { backgroundColor: value ? color : p.grey300, opacity: disabled ? 0.5 : 1 }]}
     >

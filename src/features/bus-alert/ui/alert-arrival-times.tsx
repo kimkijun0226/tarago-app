@@ -1,6 +1,5 @@
 import { ArrivalTimes } from '@/shared/ui/arrival-times';
 import { useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
-import { space, type } from '@/shared/ui/design';
 import { useAppStore } from '@/shared/model/app-store';
 import { AlertTodayChoice } from './alert-today-choice';
 import { useMinute } from '../model/use-minute';
@@ -8,7 +7,6 @@ import { notificationPause } from '../model/notification-actions';
 /** @fileoverview 저장된 알림의 노선·방향에 해당하는 첫 두 차량을 기존 도착 Query로 표시한다. */
 import { useCallback, useEffect, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { setNotificationPause } from '../api/alerts';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
@@ -29,14 +27,14 @@ type Props = (
   { transport: 'bus'; alert: BusAlert } | { transport: 'subway'; alert: SubwayAlert }
 ) & { kind: 'time' | 'location' };
 
-/** 접힌 카드에는 이번 차와 다음 차의 시간을, 펼친 카드(detail)에는 각 차의 위치나 행선지를 보여준다. */
-export function AlertArrivalTimes(props: Props & { detail?: boolean }) {
+/** 이번 차와 다음 차의 시간에 남은 정류장이나 행선지를 붙여 보여준다. */
+export function AlertArrivalTimes(props: Props) {
   const { alert } = props;
   return <ActiveAlertArrivalTimes {...props} active={alert.enabled} />;
 }
 
 /** 비활성화 시 구독을 해제해 다른 활성 카드의 공유 Query는 유지한다. */
-function ActiveAlertArrivalTimes(props: Props & { active: boolean; detail?: boolean }) {
+function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
   const refreshing = useArrivalTimeRefreshing();
   const [focused, setFocused] = useState(false);
   const [now, setNow] = useState(Date.now);
@@ -69,7 +67,7 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean; detail?: bool
   );
   const query = props.transport === 'bus' ? bus : subway;
   let times: string[] = [];
-  /** 시간 왼쪽에 붙는 남은 정류장 또는 행선지다. */
+  /** 시간 옆에 작게 붙는 남은 정류장 또는 행선지다. */
   let notes: (string | undefined)[] = [];
   if (props.transport === 'bus') {
     const { alert } = props;
@@ -169,27 +167,7 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean; detail?: bool
   }
   const pending = !times[0] && (refreshing || query.isFetching);
   const [first, next] = times.map((time) => (time === '—' ? undefined : time));
-  if (props.detail) {
-    const vehicle = props.transport === 'bus' ? '버스' : '열차';
-    return (
-      <>
-        {notes.slice(0, times.length).map((note, index) => note ? (
-          <AlertDetail key={index} label={`${index ? '다음' : '이번'} ${vehicle}`}>{note}</AlertDetail>
-        ) : null)}
-      </>
-    );
-  }
-  return <ArrivalTimes first={first} next={next} loading={pending} />;
-}
-
-/** 펼친 알림 카드의 한 줄. */
-export function AlertDetail({ label, children }: { label: string; children: string }) {
-  return (
-    <View style={s.detail}>
-      <Text style={type.body}>{label}</Text>
-      <Text style={[type.strong, s.detailValue]}>{children}</Text>
-    </View>
-  );
+  return <ArrivalTimes first={first} next={next} notes={notes} loading={pending} />;
 }
 
 /** 예약 자체를 유지한 채 오늘 받을 알림만 제어한다. */
@@ -227,7 +205,3 @@ export function AlertTodayControl(props: Props & { busy: boolean; editing?: bool
   );
 }
 
-const s = StyleSheet.create({
-  detail: { flexDirection: 'row', justifyContent: 'space-between', gap: space.m },
-  detailValue: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
-});
