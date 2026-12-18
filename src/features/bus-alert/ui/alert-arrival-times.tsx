@@ -16,6 +16,7 @@ import { useSubwayStation, useSubwayTimetable } from '@/features/subway/model/us
 import { getScheduledArrivals, getScheduledDepartureAt, isUsableSubwayArrival, preferredSubwayArrivals } from '@/features/subway/model/subway-arrival-display';
 import {
   isExpressTrain,
+  matchesTrainType,
   matchesSubwayDestination,
   normalizeSubwayDirections,
   normalizeSubwayDirection,
@@ -138,7 +139,7 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
       train.lineId === alert.lineId &&
       (direction === 'all' || train.direction === direction) &&
       matchesSubwayDestination(alert, train.destination) &&
-      (!alert.expressOnly || isExpressTrain(train));
+      matchesTrainType(alert, isExpressTrain(train));
     const live = normalized.arrivals.filter((train) => matches(train) && isUsableSubwayArrival(train, fetched, now));
     const scheduled = getScheduledArrivals(normalized.scheduled, alert.lineId, alert.lineName ?? alert.lineId, now, alert.stationName)
       .filter(matches);
@@ -158,7 +159,7 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
       const lastTrains = normalized.scheduled
         .filter((entry) => direction === 'all' || entry.direction === direction)
         .flatMap((entry) => entry.trains.filter((train) =>
-          matchesSubwayDestination(alert, train.destination) && (!alert.expressOnly || train.isExpress),
+          matchesSubwayDestination(alert, train.destination) && matchesTrainType(alert, train.isExpress),
         ).slice(-1));
       if (lastTrains.length && lastTrains.every((train) => now > getScheduledDepartureAt(train.departureTime, now))) {
         times = ['운행 종료'];

@@ -19,6 +19,7 @@ export type WidgetTarget = {
       lineId: string;
       direction: string;
       expressOnly?: boolean;
+      localOnly?: boolean;
       destination?: string;
       destinations?: string[];
     }

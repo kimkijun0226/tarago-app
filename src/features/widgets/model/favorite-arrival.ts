@@ -5,6 +5,7 @@ import type { SubwayArrival, SubwayArrivals } from '@/features/subway/api/get-su
 import type { SubwayStationLine, SubwayTimetable } from '@/features/subway/api/get-subway-station';
 import {
   isExpressTrain,
+  matchesTrainType,
   matchesSubwayDestination,
   normalizeSubwayDirections,
   normalizeSubwayDirection,
@@ -29,7 +30,7 @@ type ArrivalQuery<T> = {
 };
 
 export function matchesFavoriteSubwayTrain(
-  item: Pick<Extract<WidgetTarget, { transport: 'subway' }>, 'lineId' | 'expressOnly' | 'destination' | 'destinations'>,
+  item: Pick<Extract<WidgetTarget, { transport: 'subway' }>, 'lineId' | 'expressOnly' | 'localOnly' | 'destination' | 'destinations'>,
   direction: string,
   train: SubwayArrival,
 ) {
@@ -37,7 +38,7 @@ export function matchesFavoriteSubwayTrain(
     train.lineId === item.lineId &&
     (direction === 'all' || train.direction === direction) &&
     matchesSubwayDestination(item, train.destination) &&
-    (!item.expressOnly || isExpressTrain(train))
+    matchesTrainType(item, isExpressTrain(train))
   );
 }
 
@@ -158,10 +159,10 @@ export function buildFavoriteArrival(
         .filter((entry) => selectedDirection === 'all' || entry.direction === selectedDirection)
         .flatMap((entry) => {
           const filtered = entry.trains.filter((train) =>
-            matchesSubwayDestination(item, train.destination) && (!item.expressOnly || train.isExpress),
+            matchesSubwayDestination(item, train.destination) && matchesTrainType(item, train.isExpress),
           );
           const lastTrain = filtered.at(-1) ?? (
-            !item.destination && !item.destinations?.length && !item.expressOnly ? entry.lastTrain : null
+            !item.destination && !item.destinations?.length && !item.expressOnly && !item.localOnly ? entry.lastTrain : null
           );
           return lastTrain ? [{ ...entry, lastTrain }] : [];
         });

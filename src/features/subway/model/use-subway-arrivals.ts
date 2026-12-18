@@ -12,7 +12,7 @@ import { getSubwayArrivals } from '@/features/subway/api/get-subway-arrivals';
  */
 export function useSubwayArrivals(
   stationName: string,
-  target?: { lineId: string; direction: string; destination?: string; destinations?: string[]; expressOnly?: boolean },
+  target?: { lineId: string; direction: string; destination?: string; destinations?: string[]; expressOnly?: boolean; localOnly?: boolean },
   enabled = true,
 ) {
   /** 현재 Router 화면의 포커스 여부다. 화면이 보일 때만 도착 Query를 활성화한다. */
@@ -35,6 +35,7 @@ export function useSubwayArrivals(
           target.destination ?? '',
           target.destinations,
           target.expressOnly === true,
+          target.localOnly === true,
         ]
       : ['subway', stationName, 'arrivals'],
     queryFn: ({ signal }) => getSubwayArrivals(stationName, signal, target),

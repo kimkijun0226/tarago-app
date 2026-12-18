@@ -46,7 +46,7 @@ export interface SubwayArrivals {
 export async function getSubwayArrivals(
   stationName: string,
   signal?: AbortSignal,
-  target?: { lineId: string; direction: string; destination?: string; destinations?: string[]; expressOnly?: boolean },
+  target?: { lineId: string; direction: string; destination?: string; destinations?: string[]; expressOnly?: boolean; localOnly?: boolean },
 ): Promise<SubwayArrivals> {
   /** HTTP 응답 래퍼에서 화면에 전달할 서버 본문만 꺼낸다. */
   const { data } = await apiClient.get<SubwayArrivals>(
@@ -59,6 +59,7 @@ export async function getSubwayArrivals(
         direction: target?.direction,
         destination: target?.destination,
         expressOnly: target?.expressOnly ? 'true' : undefined,
+        localOnly: target?.localOnly ? 'true' : undefined,
         destinations: target?.destinations ? JSON.stringify(target.destinations) : undefined,
       },
       signal,

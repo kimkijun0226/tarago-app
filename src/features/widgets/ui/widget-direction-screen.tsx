@@ -50,7 +50,7 @@ export function WidgetDirectionScreen() {
     operation.current = true;
     try {
       const saved = await useWidgetSelection.getState().add({
-        id: `subway:${stationName}:${line.lineId}:${next.direction}${next.destinations ? `:${encodeURIComponent(JSON.stringify([...next.destinations].sort()))}` : ''}${next.expressOnly ? ':express' : ''}`,
+        id: `subway:${stationName}:${line.lineId}:${next.direction}${next.destinations ? `:${encodeURIComponent(JSON.stringify([...next.destinations].sort()))}` : ''}${next.expressOnly ? ':express' : next.localOnly ? ':local' : ''}`,
         transport: 'subway',
         title: line.lineName,
         color: subwayLineColor(line.lineName, line.color),
@@ -58,6 +58,7 @@ export function WidgetDirectionScreen() {
         lineId: line.lineId,
         direction: next.direction,
         expressOnly: next.expressOnly,
+        localOnly: next.localOnly,
         destination: next.destination,
         destinations: next.destinations,
         directionLabel: next.nextStationName

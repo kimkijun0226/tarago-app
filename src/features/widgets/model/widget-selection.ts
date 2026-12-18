@@ -62,6 +62,7 @@ export function isWidgetTarget(item: unknown): item is WidgetTarget {
         typeof value.lineId === 'string' &&
         typeof value.direction === 'string' &&
         (value.expressOnly === undefined || typeof value.expressOnly === 'boolean') &&
+        (value.localOnly === undefined || typeof value.localOnly === 'boolean') &&
         (value.destination === undefined || typeof value.destination === 'string') &&
         (value.destinations === undefined ||
           (Array.isArray(value.destinations) &&
