@@ -1,107 +1,105 @@
 import { useArrivalTimeRefreshing } from '@/shared/ui/arrival-time-entrance';
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Sortable, { type SortableGridRenderItem } from 'react-native-sortables';
 import { FadeOut, type AnimatedRef } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MenuLayer, type PressMenuAction } from '@/shared/ui/press-menu';
 import { round, space, tone, type } from '@/shared/ui/design';
 import { VehicleDot } from '@/shared/ui/vehicle-icon';
 import { ArrivalTimes } from '@/shared/ui/arrival-times';
 import { useWidgetArrival } from '../model/use-widget-arrival';
 import type { WidgetTarget } from '../model/widget-configuration';
 
-function feedback(kind: 'lift' | 'move' | 'drop') {
-  const task =
-    Platform.OS === 'android'
-      ? Haptics.performAndroidHapticsAsync(
-          kind === 'lift'
-            ? Haptics.AndroidHaptics.Long_Press
-            : kind === 'move'
-              ? Haptics.AndroidHaptics.Segment_Frequent_Tick
-              : Haptics.AndroidHaptics.Gesture_End,
-        )
-      : kind === 'move'
-        ? Haptics.selectionAsync()
-        : Haptics.impactAsync(
-            kind === 'lift'
-              ? Haptics.ImpactFeedbackStyle.Medium
-              : Haptics.ImpactFeedbackStyle.Light,
-          );
-  void task.catch((error: unknown) => console.warn('즐겨찾기 진동 실패', error));
+type Rect = { x: number; y: number; width: number; height: number };
+
+function feedback(kind: 'move' | 'drop') {
+  void (Platform.OS === 'android'
+    ? Haptics.performAndroidHapticsAsync(kind === 'move' ? Haptics.AndroidHaptics.Segment_Frequent_Tick : Haptics.AndroidHaptics.Gesture_End)
+    : kind === 'move' ? Haptics.selectionAsync() : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+  ).catch((error: unknown) => console.warn('즐겨찾기 진동 실패', error));
 }
 
 /**
- * 고른 폴더의 즐겨찾기 목록. 편집 모드 없이 길게 누르면 바로 끌 수 있다.
- * 목록 안에서 놓으면 순서를 바꾸고, 위쪽 폴더나 아래 삭제 칸에 놓으면 화면(onDrop)이 처리한다.
+ * 고른 폴더의 즐겨찾기 목록. 아이폰 홈 화면처럼 길게 누른 채 끌면 순서를 바꾸고,
+ * 움직이지 않고 손을 떼면 다른 폴더로 옮기기·삭제 메뉴를 연다.
  */
 export function FavoritesGrid({
   items,
+  folders,
   onOpen,
   onReorder,
   onRemove,
   onMove,
   disabled,
   scrollableRef,
-  onDragStart,
-  onDragMove,
-  onDrop,
 }: {
   items: WidgetTarget[];
+  /** 옮길 수 있는 다른 폴더. */
+  folders: { id: string; title: string }[];
   onOpen: (item: WidgetTarget) => void;
   onReorder: (ids: string[]) => Promise<boolean>;
-  /** 끌기를 쓰기 어려울 때 읽어 주기 동작으로 지운다. */
   onRemove: (item: WidgetTarget) => void;
-  /** 끌기를 쓰기 어려울 때 읽어 주기 동작으로 다른 폴더를 고른다. */
-  onMove?: (item: WidgetTarget) => void;
+  onMove: (item: WidgetTarget, folderId: string) => void;
   disabled: boolean;
   scrollableRef: AnimatedRef<ScrollView>;
-  onDragStart?: () => void;
-  /** 끄는 동안 손가락의 화면 좌표. 위쪽 폴더나 아래 삭제 칸에 올라갔는지 판단한다. */
-  onDragMove?: (x: number, y: number) => void;
-  /** 놓을 때 다른 폴더로 옮기거나 지웠으면 true. 그때는 순서를 바꾸지 않는다. */
-  onDrop?: (id: string) => boolean;
 }) {
-  const [pendingOrder, setPendingOrder] = useState<{
-    source: WidgetTarget[];
-    items: WidgetTarget[];
-  } | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<{ source: WidgetTarget[]; items: WidgetTarget[] } | null>(null);
   const ordered = pendingOrder?.source === items ? pendingOrder.items : items;
+  const [menu, setMenu] = useState<{ item: WidgetTarget; rect: Rect } | null>(null);
+  const views = useRef(new Map<string, View>());
   const dragging = useRef(false);
   const suppressTapUntil = useRef(0);
   const lastMoveFeedback = useRef(0);
+  /** 끄는 동안 손가락이 처음 자리에서 얼마나 움직였는지. 거의 그대로면 놓을 때 메뉴를 연다. */
+  const origin = useRef<{ x: number; y: number } | null>(null);
+  const moved = useRef(false);
+  const openMenu = (id: string) => {
+    const item = items.find((value) => value.id === id);
+    const view = views.current.get(id);
+    if (!item || !view) return;
+    view.measureInWindow((x, y, width, height) => setMenu({ item, rect: { x, y, width, height } }));
+  };
+  const sections = (item: WidgetTarget): PressMenuAction[][] => [
+    folders.map((folder) => ({
+      label: `${folder.title}${hasBatchim(folder.title) ? '으로' : '로'} 옮기기`,
+      icon: { ios: 'folder', android: 'folder' },
+      onPress: () => onMove(item, folder.id),
+    })),
+    [{ label: '삭제', icon: { ios: 'trash', android: 'delete' }, destructive: true, onPress: () => onRemove(item) }],
+  ];
 
-  const renderItem = useCallback<SortableGridRenderItem<WidgetTarget>>(
-    ({ item }) => (
-      <View onTouchStart={(event) => event.stopPropagation()}>
-        <Sortable.Handle>
-          <Sortable.Touchable
-            gestureMode="simultaneous"
-            onTap={() => {
-              if (!disabled && !dragging.current && Date.now() > suppressTapUntil.current) onOpen(item);
-            }}
-            accessible
-            accessibilityRole="button"
-            accessibilityState={{ disabled }}
-            accessibilityActions={[
-              { name: 'activate' },
-              ...(onMove ? [{ name: 'move', label: '다른 폴더로 옮기기' }] : []),
-              { name: 'delete', label: '즐겨찾기 삭제' },
-            ]}
-            onAccessibilityAction={({ nativeEvent }) => {
-              if (disabled) return;
-              if (nativeEvent.actionName === 'activate') onOpen(item);
-              if (nativeEvent.actionName === 'move') onMove?.(item);
-              if (nativeEvent.actionName === 'delete') onRemove(item);
-            }}
-            accessibilityLabel={`${item.title} ${item.stationName} 상세 보기`}
-            accessibilityHint="길게 누른 채 끌면 순서를 바꾸거나 위의 다른 폴더로 옮길 수 있어요"
-          >
-            <Arrival item={item} />
-          </Sortable.Touchable>
-        </Sortable.Handle>
-      </View>
-    ),
-    [disabled, onOpen, onMove, onRemove],
+  const renderItem: SortableGridRenderItem<WidgetTarget> = ({ item }) => (
+    <View
+      ref={(view) => { if (view) views.current.set(item.id, view); else views.current.delete(item.id); }}
+      collapsable={false}
+      onTouchStart={(event) => event.stopPropagation()}
+    >
+      <Sortable.Handle>
+        <Sortable.Touchable
+          gestureMode="simultaneous"
+          onTap={() => {
+            if (!disabled && !dragging.current && Date.now() > suppressTapUntil.current) onOpen(item);
+          }}
+          accessible
+          accessibilityRole="button"
+          accessibilityState={{ disabled }}
+          accessibilityActions={[
+            { name: 'activate' },
+            ...sections(item).flat().map((action) => ({ name: action.label, label: action.label })),
+          ]}
+          onAccessibilityAction={({ nativeEvent }) => {
+            if (disabled) return;
+            if (nativeEvent.actionName === 'activate') onOpen(item);
+            sections(item).flat().find((action) => action.label === nativeEvent.actionName)?.onPress();
+          }}
+          accessibilityLabel={`${item.title} ${item.stationName} 상세 보기`}
+          accessibilityHint="길게 누른 채 끌면 순서를 바꾸고, 길게 눌렀다 떼면 옮기거나 삭제할 수 있어요"
+        >
+          <Arrival item={item} />
+        </Sortable.Touchable>
+      </Sortable.Handle>
+    </View>
   );
   return (
     <View>
@@ -131,11 +129,21 @@ export function FavoritesGrid({
         itemExiting={FadeOut.duration(150)}
         onDragStart={() => {
           dragging.current = true;
+          origin.current = null;
+          moved.current = false;
           lastMoveFeedback.current = Date.now();
-          feedback('lift');
-          onDragStart?.();
+          void (Platform.OS === 'android'
+            ? Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Long_Press)
+            : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
+          ).catch((error: unknown) => console.warn('즐겨찾기 진동 실패', error));
+        }}
+        onDragMove={({ touchData }) => {
+          const point = { x: touchData.absoluteX, y: touchData.absoluteY };
+          if (!origin.current) origin.current = point;
+          else if (Math.hypot(point.x - origin.current.x, point.y - origin.current.y) > 10) moved.current = true;
         }}
         onOrderChange={() => {
+          moved.current = true;
           const now = Date.now();
           if (now - lastMoveFeedback.current >= 80) {
             lastMoveFeedback.current = now;
@@ -144,13 +152,15 @@ export function FavoritesGrid({
         }}
         onActiveItemDropped={() => {
           suppressTapUntil.current = Date.now() + 400;
-          feedback('drop');
+          if (moved.current) feedback('drop');
         }}
-        onDragMove={onDragMove ? ({ touchData }) => onDragMove(touchData.absoluteX, touchData.absoluteY) : undefined}
         onDragEnd={({ data, key }) => {
           dragging.current = false;
           suppressTapUntil.current = Date.now() + 400;
-          if (onDrop?.(key)) return;
+          if (!moved.current) {
+            openMenu(key);
+            return;
+          }
           if (data.some((item, index) => item.id !== items[index]?.id)) {
             setPendingOrder({ source: items, items: data });
             void onReorder(data.map((item) => item.id)).then((saved) => {
@@ -159,8 +169,21 @@ export function FavoritesGrid({
           }
         }}
       />
+      {menu && (
+        <MenuLayer rect={menu.rect} groups={sections(menu.item).filter((group) => group.length)} onClose={() => setMenu(null)}>
+          <Arrival item={menu.item} />
+        </MenuLayer>
+      )}
     </View>
   );
+}
+
+/** 마지막 글자에 받침이 있으면 '으로', 없거나 ㄹ 받침이면 '로'를 붙인다. */
+function hasBatchim(word: string) {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  if (code < 0 || code > 11171) return false;
+  const last = code % 28;
+  return last !== 0 && last !== 8;
 }
 /** 저장한 노선 하나. 알림 카드처럼 위에 노선·정류장, 아래에 이번 차와 다음 차를 '방면 · 시간' 한 줄씩 둔다. */
 function Arrival({ item }: { item: WidgetTarget }) {
