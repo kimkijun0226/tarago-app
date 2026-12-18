@@ -1,4 +1,4 @@
-import { LINE_COLORS } from '@/features/subway/model/subway-line-colors';
+import { subwayLineColor } from '@/features/subway/model/subway-line-colors';
 import { ageBusArrivals, getBusRouteBadge } from '@/features/bus-stop/model/bus-arrival';
 import type { BusArrival } from '@/features/bus-stop/api/get-bus-arrivals';
 import type { SubwayArrival, SubwayArrivals } from '@/features/subway/api/get-subway-arrivals';
@@ -68,7 +68,7 @@ export function buildFavoriteArrival(
 ) {
   const query = item.transport === 'bus' ? bus : subway;
   // 저장 당시 서버 색보다 지도·알림과 같은 호선 색을 우선한다.
-  let color = (item.transport === 'subway' ? LINE_COLORS[item.title] : undefined) ?? item.color ?? '#2869DB';
+  let color = (item.transport === 'subway' ? subwayLineColor(item.title, item.color) : item.color) ?? '#2869DB';
   let direction = item.directionLabel;
   let time = '—';
   let remainingSeconds: number | null = null;

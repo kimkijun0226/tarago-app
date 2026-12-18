@@ -7,18 +7,13 @@ import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { round, space, tone, type } from '@/shared/ui/design';
+import { ArrivalRing } from '@/shared/ui/vehicle-icon';
 import { IconButton } from '@/shared/ui/tds';
-import { ArrivalTimes, nextLabel, splitArrivalTime } from '@/shared/ui/arrival-times';
-import { RouteIcon } from '@/shared/ui/route-icon';
-import { TransportIcon } from '@/shared/ui/transport-icon';
-import { Image } from 'expo-image';
+import { nextLabel, splitArrivalTime, TimeText } from '@/shared/ui/arrival-times';
 import { useWidgetArrival } from '../model/use-widget-arrival';
 import type { WidgetTarget } from '../model/widget-configuration';
 
 type Cell = { id: string; target?: WidgetTarget };
-
-/** 목록은 한 줄에 하나, 카드는 두 개씩 보여준다. */
-type Layout = 'list' | 'cards';
 
 function feedback(kind: 'lift' | 'move' | 'drop') {
   const task =
@@ -43,7 +38,6 @@ function feedback(kind: 'lift' | 'move' | 'drop') {
 /** 추가 칸은 고정하고 저장된 시간표만 그룹 안에서 정렬한다. */
 export function FavoritesGrid({
   items,
-  layout,
   editing,
   onEdit,
   onCancelEdit,
@@ -55,7 +49,6 @@ export function FavoritesGrid({
   scrollableRef,
 }: {
   items: WidgetTarget[];
-  layout: Layout;
   editing: boolean;
   onEdit: () => void;
   onCancelEdit: () => void;
@@ -76,9 +69,6 @@ export function FavoritesGrid({
   const lastLift = useRef(0);
   const suppressTapUntil = useRef(0);
   const lastMoveFeedback = useRef(0);
-  const columns = layout === 'cards' ? 2 : 1;
-  const columnGap = columns === 2 ? space.s : 0;
-  const cellWidth = Math.max(1, (width - columnGap) / columns);
   const cells = useMemo<Cell[]>(
     () => [
       ...ordered.map((target) => ({ id: target.id, target })),
@@ -100,7 +90,7 @@ export function FavoritesGrid({
 
   const renderItem = useCallback<SortableGridRenderItem<Cell>>(
     ({ item, index }) => (
-      <View style={{ width: cellWidth }}>
+      <View style={{ width }}>
         {item.target ? (
           <View onTouchStart={(event) => event.stopPropagation()}>
             <Sortable.Handle>
@@ -123,8 +113,8 @@ export function FavoritesGrid({
                 accessibilityLabel={`${item.target.title} ${item.target.stationName}${editing ? ' 순서 변경' : ' 상세 보기'}`}
                 accessibilityHint="길게 누른 채 움직이면 순서를 바꿀 수 있어요"
               >
-                <EditWiggle active={editing} index={index} amplitude={layout === 'cards' ? 1 : 0.5}>
-                  <Arrival item={item.target} layout={layout} editing={editing} />
+                <EditWiggle active={editing} index={index} amplitude={0.5}>
+                  <Arrival item={item.target} editing={editing} />
                 </EditWiggle>
               </Sortable.Touchable>
             </Sortable.Handle>
@@ -166,17 +156,15 @@ export function FavoritesGrid({
         )}
       </View>
     ),
-    [addMotion, addScale, beginEditing, cellWidth, disabled, editing, onOpen, onRemove, onAdd, onCancelEdit, onEdit, layout],
+    [addMotion, addScale, beginEditing, width, disabled, editing, onOpen, onRemove, onAdd, onCancelEdit, onEdit],
   );
   return (
     <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <Sortable.Grid
         data={cells}
         renderItem={renderItem}
-        columns={columns}
+        columns={1}
         customHandle
-        rowGap={columns === 2 ? space.s : 0}
-        columnGap={columnGap}
         strategy="insert"
         scrollableRef={scrollableRef}
         sortEnabled={!disabled}
@@ -224,8 +212,8 @@ export function FavoritesGrid({
     </View>
   );
 }
-/** 저장한 노선 하나. 시간을 가장 크게, 노선 색은 아이콘과 원에만 쓴다. */
-function Arrival({ item, layout, editing }: { item: WidgetTarget; layout: Layout; editing: boolean }) {
+/** 저장한 노선 하나. 왼쪽에서 노선을 찾고 오른쪽 끝에서 이번 차와 다음 차의 시간을 읽는다. */
+function Arrival({ item, editing }: { item: WidgetTarget; editing: boolean }) {
   const { direction, time, color, remainingSeconds, loading, next } = useWidgetArrival(item);
   const refreshing = useArrivalTimeRefreshing();
   const showLoading = (loading || refreshing) && remainingSeconds === null &&
@@ -238,40 +226,25 @@ function Arrival({ item, layout, editing }: { item: WidgetTarget; layout: Layout
   const heading = item.transport === 'subway' && item.expressOnly ? `급행 · ${bound}` : bound;
   const place = item.transport === 'subway' ? `${item.stationName.replace(/역$/, '')}역` : item.stationName;
   const name = item.title.replace(/번$/, '');
+  const { lead, value } = splitArrivalTime(first ?? '정보 없음');
   const label = `${item.title} ${item.stationName} ${direction} ${showLoading ? '조회 중' : `${time}, ${nextLabel(second)}`}`;
-  if (layout === 'cards') {
-    const { lead, value } = splitArrivalTime(first ?? '정보 없음');
-    // 원 안에서는 예전처럼 3:54로 써서 숫자를 크게 보여준다.
-    const inside = remainingSeconds !== null && remainingSeconds > 60 && /초/.test(value)
-      ? `${Math.floor(remainingSeconds / 60)}:${String(Math.floor(remainingSeconds % 60)).padStart(2, '0')}` : value;
-    return (
-      <View style={s.card} accessibilityLabel={label}>
-        <View style={s.ring}>
-          <Image source={{ uri: ringImage(color, remainingSeconds) }} style={StyleSheet.absoluteFill} contentFit="contain" cachePolicy="memory" accessible={false} />
-          <TransportIcon transport={item.transport} size={20} tintColor={color} />
-          {showLoading ? <View style={s.ringLoading}><ArrivalTimeIndicator /></View> : (
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[first ? type.time : type.strong, s.ringTime, /^(곧|진입|도착)/.test(value) && { color: tone.danger }]}>{inside}</Text>
-          )}
-          {!showLoading && lead ? <Text style={type.body}>{lead}</Text> : null}
-        </View>
-        <Text style={[type.body, s.center]} numberOfLines={1}>{showLoading || first === '운행 종료' ? ' ' : nextLabel(second)}</Text>
-        <View style={s.cardText}>
-          <Text style={[type.title, s.center]} numberOfLines={1}>{name}</Text>
-          <Text style={[type.strong, s.center]} numberOfLines={1}>{place}</Text>
-          <Text style={[type.body, s.center]} numberOfLines={1}>{heading}</Text>
-        </View>
-      </View>
-    );
-  }
   return (
-    <View style={s.listRow} accessibilityLabel={label}>
-      <RouteIcon transport={item.transport} color={color} />
-      <View style={{ flex: 1 }}>
-        <Text style={type.title} numberOfLines={1}>{name} <Text style={type.strong}>{place}</Text></Text>
+    <View style={s.row} accessibilityLabel={label}>
+      <ArrivalRing transport={item.transport} color={color} seconds={/^(곧|진입|도착)/.test(value) ? 0 : remainingSeconds} />
+      <View style={s.route}>
+        <Text style={type.title} numberOfLines={1}>{name}<Text style={type.strong}>  {place}</Text></Text>
         <Text style={type.body} numberOfLines={1}>{heading}</Text>
       </View>
-      <View style={editing && { opacity: 0 }}>
-        <ArrivalTimes first={first} next={second} loading={showLoading} />
+      <View style={[s.times, editing && s.hidden]}>
+        {showLoading ? <ArrivalTimeIndicator alignRight /> : (
+          <>
+            <View style={s.first}>
+              {lead ? <Text style={type.small}>{lead}</Text> : null}
+              <TimeText>{value}</TimeText>
+            </View>
+            {first === '운행 종료' ? null : <Text style={s.next} numberOfLines={1}>{nextLabel(second)}</Text>}
+          </>
+        )}
       </View>
     </View>
   );
@@ -291,23 +264,13 @@ function arrivalText(time: string, seconds: number | null, bus: boolean) {
     : `${lead}${Math.floor(seconds / 60)}분 ${Math.floor(seconds % 60)}초`;
 }
 
-/** 5분 이하부터 노선 색 원이 줄어들어 얼마나 가까운지 보여준다. */
-function ringImage(color: string, seconds: number | null) {
-  const tint = /^#[0-9a-f]{6}$/i.test(color) ? color : '#2869DB';
-  const progress = seconds === null ? 0 : Math.min(1, Math.ceil(seconds / 60) / 5);
-  const length = 2 * Math.PI * 46;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><g fill="none" stroke="${tint}" stroke-width="5" stroke-linecap="round" transform="rotate(-90 50 50)"><circle cx="50" cy="50" r="46" opacity="0.16"/>${progress > 0 ? `<circle cx="50" cy="50" r="46" stroke-dasharray="${length * progress} ${length}"/>` : ''}</g></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
 const s = StyleSheet.create({
-  listRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.s, padding: space.s, borderRadius: round.control },
-  card: { paddingVertical: space.m, paddingHorizontal: space.s, gap: space.s, alignItems: 'center' },
-  cardText: { alignSelf: 'stretch' },
-  ring: { width: 112, height: 112, alignItems: 'center', justifyContent: 'center' },
-  ringTime: { maxWidth: 88, textAlign: 'center' },
-  ringLoading: { height: 32, justifyContent: 'center' },
-  center: { textAlign: 'center', fontVariant: ['tabular-nums'] },
-  addRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: round.control, backgroundColor: tone.well },
-  remove: { position: 'absolute', top: space.s, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
+  row: { minHeight: 72, flexDirection: 'row', alignItems: 'center', gap: space.m, padding: space.s, borderRadius: round.control },
+  route: { flex: 1 },
+  times: { minHeight: 56, alignItems: 'flex-end', justifyContent: 'center' },
+  first: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  next: { ...type.body, fontVariant: ['tabular-nums'] },
+  hidden: { opacity: 0 },
+  addRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s, borderRadius: round.control },
+  remove: { position: 'absolute', top: 12, right: space.s, borderRadius: round.control, backgroundColor: tone.dangerWell },
 });

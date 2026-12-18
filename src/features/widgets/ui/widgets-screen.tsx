@@ -34,7 +34,7 @@ import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppHeader } from '@/shared/ui/app-header';
 import { round, space, tone, type } from '@/shared/ui/design';
-import { Button, IconButton, palette, Result, SegmentedControl } from '@/shared/ui/tds';
+import { Button, IconButton, palette, Result } from '@/shared/ui/tds';
 import { useWidgetSelection, type FavoriteGroup } from '../model/widget-selection';
 import { openWidgetTarget } from '../model/open-widget-target';
 import type { WidgetTarget } from '../model/widget-configuration';
@@ -114,7 +114,7 @@ export function WidgetsScreen() {
   // 편집 중에는 모든 항목을 옮기거나 지울 수 있게 펼친다.
   const collapsed = (group: FavoriteGroup) => Boolean(group.collapsed) && group.items.length > 0 && !editingItems;
   return (
-    <EdgeBack enabled={editingItems && !busy} onBack={() => setEditingItems(false)}>
+    <EdgeBack background={tone.page} enabled={editingItems && !busy} onBack={() => setEditingItems(false)}>
     <SafeAreaView
       style={s.page}
       edges={{ top: true, left: true, right: true, bottom: true }}
@@ -253,7 +253,6 @@ export function WidgetsScreen() {
             </View>
             {collapsed(group) ? null : <FavoritesGrid
               items={group.items}
-              layout={group.columns === 2 ? 'cards' : 'list'}
               editing={editingItems}
               onEdit={() => setEditingItems(true)}
               onCancelEdit={() => setEditingItems(false)}
@@ -308,14 +307,6 @@ export function WidgetsScreen() {
           />
           {menu && (
             <View style={[s.dropdown, { left: menu.x, top: menu.y }]}>
-              <SegmentedControl
-                value={menu.group.columns === 2 ? 2 : 4}
-                onChange={(columns) => {
-                  void useWidgetSelection.getState().setColumns(menu.group.id, columns);
-                  setMenu(null);
-                }}
-                options={[{ value: 4, label: '목록' }, { value: 2, label: '카드' }] as const}
-              />
               <Pressable
                 accessibilityRole="button"
                 style={({ pressed }) => [s.menuItem, pressed && { backgroundColor: tone.pressed }]}
@@ -399,8 +390,8 @@ const s = StyleSheet.create({
     width: 240,
     padding: space.s,
     borderRadius: round.card,
-    backgroundColor: tone.card,
-    boxShadow: '0 8px 24px rgba(25, 31, 40, 0.16)',
+    backgroundColor: tone.page,
+    boxShadow: '0 8px 24px rgba(17, 17, 19, 0.14)',
   },
   menuItem: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space.s, paddingHorizontal: space.m, borderRadius: round.control },
   scrim: { flex: 1, justifyContent: 'center', paddingHorizontal: space.l },
