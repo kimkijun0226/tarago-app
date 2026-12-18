@@ -182,7 +182,7 @@ export function AlertMapPicker({
   const stopLabel = isBus ? '정류소' : '역';
   const labels = isWidget
     ? ['교통수단', stopLabel, isBus ? '버스' : '방면', ...(isBus ? [] : ['열차'])]
-    : ['종류', stopLabel, isBus ? '버스' : '방면', '조건', '확인'];
+    : ['교통수단', '종류', stopLabel, isBus ? '버스' : '방면', '조건', '확인'];
 
   return (
     <MapBottomSheet
@@ -194,7 +194,7 @@ export function AlertMapPicker({
       surfaceStyle={s.surface}
       toolbar={
         <View style={s.toolbar}>
-          <SetupSteps labels={labels} current={step === 'place' ? 1 : 2} progress={step === 'line' && !isWidget ? 0.5 : 1} />
+          <SetupSteps labels={labels} current={(step === 'place' ? 1 : 2) + (isWidget ? 0 : 1)} progress={step === 'line' && !isWidget ? 0.5 : 1} />
         </View>
       }
     >

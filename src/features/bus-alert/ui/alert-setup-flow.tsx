@@ -410,8 +410,8 @@ export function AlertSetupFlow({
         onBack={() => { if (!goBack()) onClose(); }}
         disabled={busy}
         steps={saved ? undefined : {
-          labels: ['종류', ...(transport === 'bus' ? ['정류소', '버스'] : ['역', '방면']), '조건', '확인'],
-          current: current === REVIEW || fromCard ? 4 : 3,
+          labels: ['교통수단', '종류', ...(transport === 'bus' ? ['정류소', '버스'] : ['역', '방면']), '조건', '확인'],
+          current: current === REVIEW || fromCard ? 5 : 4,
           progress: current === REVIEW || fromCard ? 1 : (step + 1) / (steps.length + 1),
         }}
         right={onDelete ? (

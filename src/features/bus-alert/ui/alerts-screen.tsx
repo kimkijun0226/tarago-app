@@ -33,7 +33,6 @@ import { useAlertScreen } from '../model/use-alert-screen';
 import { AlertEditorForm } from './alert-editor-form';
 import type { AlertFlowProps } from './alert-setup-flow';
 import { SetupHeader } from '@/shared/ui/setup-header';
-import { AlertHistoryBell } from './alert-history-bell';
 import {
   AlertNotice,
   SavedAlertCard,
@@ -61,6 +60,8 @@ export function AlertsScreenContent({
   /** 조건을 묻는 화면 안에서 이전 질문으로 돌아가고, 첫 화면에서만 전체를 닫는다. */
   const flowBack = useRef<(() => boolean) | null>(null);
   const [firstPage, setFirstPage] = useState(true);
+  /** 알림 추가 첫 단계에서 고른 교통수단. 고르기 전에는 null이다. */
+  const [picked, setPicked] = useState<'bus' | 'subway' | null>(null);
   // 지도에서 이어진 화면은 질문을 넘기는 밀기 동작 하나로 지도까지 돌아간다.
   const navigation = useNavigation();
   useEffect(() => {
@@ -101,6 +102,7 @@ export function AlertsScreenContent({
     setSubwayDraft = subway.setDraft;
   const closeEditor = useCallback(() => {
     setFirstPage(true);
+    setPicked(null);
     if (stackEditor) {
       if (router.canGoBack()) router.back();
       else router.replace('/');
@@ -146,7 +148,8 @@ export function AlertsScreenContent({
         if (bus.busy || subway.busy) return true;
         if (!(transport === 'bus' ? bus.draft : subway.draft)) {
           if (adding) {
-            setAdding(false);
+            if (picked) setPicked(null);
+            else setAdding(false);
             return true;
           }
           return false;
@@ -155,7 +158,7 @@ export function AlertsScreenContent({
         return true;
       });
       return () => listener.remove();
-    }, [transport, bus.draft, subway.draft, bus.busy, subway.busy, closeEditor, adding]),
+    }, [transport, bus.draft, subway.draft, bus.busy, subway.busy, closeEditor, adding, picked]),
   );
   const editing = transport === 'bus' ? !!bus.draft : !!subway.draft;
   const busy = bus.busy || subway.busy;
@@ -197,6 +200,7 @@ export function AlertsScreenContent({
     }
   };
   const startAdding = () => {
+    setPicked(null);
     setDismissVersion((version) => version + 1);
     setAdding(true);
   };
@@ -250,13 +254,7 @@ export function AlertsScreenContent({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
-          {/* 큰 제목 대신 교통수단 선택 옆에 알림 내역 종만 둔다. */}
-          <View style={styles.top}>
-            <View style={styles.flex}>
-              <TransportSelector value={transport} onChange={setTransport} disabled={busy} />
-            </View>
-            <AlertHistoryBell disabled={busy} />
-          </View>
+          <TransportSelector value={transport} onChange={setTransport} disabled={busy} />
           {listError && !hasAlerts && (
             <Result
               image={null}
@@ -341,18 +339,20 @@ export function AlertsScreenContent({
     swipeToClose: stackEditor,
   };
   const editor = (
-    <EdgeBack enabled={!stackEditor && !busy && firstPage} onBack={closeEditor} revealBehind={!stackEditor} background={tone.page}>
+    <EdgeBack enabled={!stackEditor && !busy && firstPage} onBack={!editing && picked ? () => setPicked(null) : closeEditor} revealBehind={!stackEditor} background={tone.page}>
       <SafeAreaView style={styles.editorPage} edges={{ top: true, left: true, right: true, bottom: true }}>
         {!editing ? (
           <>
             <SetupHeader
               title="알림 추가"
-              onBack={closeEditor}
+              onBack={picked ? () => setPicked(null) : closeEditor}
               disabled={busy}
-              steps={{ labels: ['종류', transport === 'bus' ? '정류소' : '역', transport === 'bus' ? '버스' : '방면', '조건', '확인'], current: 0 }}
+              steps={{ labels: ['교통수단', '종류', picked === 'subway' ? '역' : '정류소', picked === 'subway' ? '방면' : '버스', '조건', '확인'], current: picked ? 1 : 0 }}
             />
             <AlertKindSelector
               disabled={busy}
+              transport={picked}
+              onTransport={setPicked}
               onChange={(nextTransport, nextKind) => {
                 setTransport(nextTransport);
                 if (nextTransport === 'bus') bus.selectKind(nextKind);
@@ -494,6 +494,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   page: { flex: 1, backgroundColor: tone.canvas },
   editorPage: { flex: 1, backgroundColor: tone.page },
-  top: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   content: { flexGrow: 1, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },
 });
