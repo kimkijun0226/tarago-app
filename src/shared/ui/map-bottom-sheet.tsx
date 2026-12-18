@@ -221,6 +221,14 @@ export function MapBottomSheet({
   /** 마지막 유효 정착 위치를 기억해 잘못된 닫힘 이벤트에서 복구한다. 중간 드래그마다 React를 다시 렌더할 값이 아니다. */
   const index = useRef(snap ? SNAPS.indexOf(snap) : 1);
 
+  // 접힌 상태에서 지도의 정류소·역을 다시 고르면 내용을 볼 수 있게 올린다. 더 높이 열려 있으면 그대로 둔다.
+  useEffect(() =>
+    useAppStore.subscribe((state, previous) => {
+      if (state.mapSheetExpandRequest !== previous.mapSheetExpandRequest && index.current === 0)
+        ref.current?.snapToIndex(1);
+    }),
+  []);
+
   /**
    * 드래그 정착 결과를 지도와 시트 선택 상태에 전달한다. 음수 인덱스는 뒤로가기가 아니라 기존 높이로 복구한다.
    * @param next 네이티브 시트의 정착 인덱스. 포인트 배열에 대응한다.

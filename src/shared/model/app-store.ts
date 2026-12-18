@@ -29,6 +29,9 @@ type AppState = {
   /** 지도 검색·상세 시트가 열렸을 때 하단 탭을 숨기는 상태. */
   mapSheetCollapseRequest: number;
   collapseMapSheets: () => void;
+  /** 정류소·역을 다시 고르면 접혀 있던 시트를 중간 높이로 올린다. */
+  mapSheetExpandRequest: number;
+  expandMapSheets: () => void;
   isMapTabHidden: boolean;
   setMapTabHidden: (hidden: boolean) => void;
   /** 알림 탭 안에서 알림을 추가하거나 고치는 중이면 탭 막대를 숨긴다. */
@@ -79,6 +82,9 @@ export const useAppStore = create<AppState>()((set) => ({
   mapSheetCollapseRequest: 0,
   collapseMapSheets: () =>
     set((state) => ({ mapSheetCollapseRequest: state.mapSheetCollapseRequest + 1 })),
+  mapSheetExpandRequest: 0,
+  expandMapSheets: () =>
+    set((state) => ({ mapSheetExpandRequest: state.mapSheetExpandRequest + 1 })),
   isMapTabHidden: false,
   setMapTabHidden: (hidden) => set({ isMapTabHidden: hidden }),
   isAlertEditorOpen: false,

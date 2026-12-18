@@ -422,6 +422,7 @@ export function useMapController(mode: MapSelectionMode = 'map') {
   const selectBusStop = useCallback(
     async (busStop: BusStop, point?: Point) => {
       if (!(await confirmAlertTransport('bus'))) return;
+      useAppStore.getState().expandMapSheets();
       setSubwayStation(null);
       setSelectedPlace(null);
       selectionRequest.current++;
@@ -804,6 +805,7 @@ export function useMapController(mode: MapSelectionMode = 'map') {
   const selectSubwayStation = useCallback(
     async (name: string, lineName: string, point?: Point) => {
       if (!(await confirmAlertTransport('subway'))) return;
+      useAppStore.getState().expandMapSheets();
       /** 이 비동기 선택을 시작한 시점의 세대 번호다. 응답 시 현재 번호와 다르면 결과를 버린다. */
       const request = ++selectionRequest.current;
       // 같은 역의 호선 전환에는 위치 검색이 필요 없으며 선택을 즉시 반영한다.
