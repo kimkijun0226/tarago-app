@@ -1269,6 +1269,8 @@ export function useMapController(mode: MapSelectionMode = 'map') {
     subwayLineChoices,
     selectSubwayLineChoice,
     selectedRoute,
+    busStops,
+    selectBusStop,
     configureRouteAlert,
     routeAlertReady: Boolean(routeDetail && selectedRoute && selectedBusStop),
     closeRoute,

@@ -1,40 +1,59 @@
 import { normalizeSubwayLineName } from '@/features/subway/model/subway-symbol-caption';
 import { ListSkeleton } from '@/shared/ui/loading-skeleton';
 import { useMapSelection, type MapSelectionMode } from '@/features/map/model/map-selection';
-import { SetupProgress } from '@/shared/ui/setup-progress';
+import { SetupSteps } from '@/shared/ui/setup-header';
+import { SetupPage, SetupPager } from '@/shared/ui/setup-pager';
 import { useWidgetSelection } from '@/features/widgets/model/widget-selection';
 import type { WidgetTarget } from '@/features/widgets/model/widget-configuration';
 import { useRecoveryStore } from '@/shared/model/recovery-store';
 import { appShadows } from '@/shared/ui/theme';
 import type { SharedValue } from 'react-native-reanimated';
 import { MapBottomSheet, type MapSheetSnap } from '@/shared/ui/map-bottom-sheet';
-import { ScrollView } from 'react-native-gesture-handler';
-/** @fileoverview 알림 설정으로 전달할 실제 정류장 노선 또는 역·호선·행선지를 고르는 작은 지도 패널. */
+/** @fileoverview 알림과 즐겨찾기에 넣을 정류소·버스 또는 역·호선·방면을 지도와 목록에서 하나씩 고르는 시트. */
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import type { BusStop } from '@/features/bus-stop/api/get-nearby-bus-stops';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
-import { getBusRouteBadge, groupBusArrivals } from '@/features/bus-stop/model/bus-arrival';
+import { formatEta, getBusRouteBadge, groupBusArrivals } from '@/features/bus-stop/model/bus-arrival';
+import { normalizeBusStopNumber } from '@/features/bus-stop/model/bus-stop-number';
 import { useSubwayArrivals } from '@/features/subway/model/use-subway-arrivals';
 import {
   useSubwayMapStations,
   useSubwayStation,
   useSubwayTimetable,
 } from '@/features/subway/model/use-subway-station';
-import { SubwayDestinationPicker } from '@/features/subway/ui/subway-destination-picker';
-import type { SubwayAlertInput } from '@/features/subway/model/subway-alert';
+import { SubwayDirectionChoices, type SubwayTarget } from '@/features/subway/ui/subway-destination-picker';
+import { subwayLineColor } from '@/features/subway/model/subway-line-colors';
 import { subwayAlertOptions } from '@/features/subway/model/subway-direction';
-import { mapUi } from '@/shared/ui/map-design-tokens';
+import { ChoiceCard } from '@/shared/ui/choice';
+import { space, tone, type } from '@/shared/ui/design';
+import { Button } from '@/shared/ui/tds';
+import { VehicleDot } from '@/shared/ui/vehicle-icon';
 import type { Point } from '@/features/mobility/api/mobility';
+
+const distanceBetween = (from: Point, to: Point) => Math.round(Math.hypot(
+  (to.latitude - from.latitude) * 111_320,
+  (to.longitude - from.longitude) * 111_320 * Math.cos((from.latitude * Math.PI) / 180),
+));
+const distanceText = (meters: number) => meters < 10 ? '바로 앞' : meters < 1000 ? `${meters}m` : `${(meters / 1000).toFixed(1)}km`;
+const nearest = <T extends Point>(items: T[], position: Point, count: number) =>
+  items
+    .map((item) => ({ item, distance: distanceBetween(position, item) }))
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, count);
+const plain = (name: string) => name.replace(/역$/, '');
 
 /** 서버가 확인한 대상만 알림 초안에 전달한다. 좌표가 없는 위치 알림은 선택하지 않는다. */
 export function AlertMapPicker({
   busStop,
   stationName,
   initialLineName,
-  onSelectLine,
   stationPoint,
+  position,
+  nearbyStops,
+  onSelectStop,
+  onSelectStation,
   onHeightChange,
   animatedPosition,
   mode = 'map',
@@ -43,8 +62,13 @@ export function AlertMapPicker({
   busStop: BusStop | null;
   stationName: string | null;
   initialLineName?: string;
-  onSelectLine: (lineName: string) => void;
   stationPoint: Point | null;
+  /** 목록을 가까운 순서로 놓을 기준 위치. */
+  position: Point;
+  /** 지금 지도에 보이는 정류소. */
+  nearbyStops: BusStop[];
+  onSelectStop: (stop: BusStop) => void;
+  onSelectStation: (name: string, lineName: string, point?: Point) => void;
   onHeightChange: (height: number) => void;
   animatedPosition: SharedValue<number>;
 }) {
@@ -60,9 +84,7 @@ export function AlertMapPicker({
   const station = useSubwayStation(stationName ?? '');
   const live = useSubwayArrivals(stationName ?? '', undefined, !isWidget);
   const mapStations = useSubwayMapStations();
-  const [target, setTarget] = useState<
-    Pick<SubwayAlertInput, 'direction' | 'destinations' | 'nextStationName' | 'destinationNames'>
-  >({ direction: selection?.resume?.direction ?? '' });
+  const [changingLine, setChangingLine] = useState(false);
   const [snap, setSnap] = useState<MapSheetSnap>('half');
   const lines = station.data?.lines ?? [];
   const line =
@@ -78,7 +100,7 @@ export function AlertMapPicker({
     line,
     live.data?.arrivals ?? [],
     timetable.data?.directions,
-    target,
+    { direction: selection?.resume?.direction ?? '' },
   );
   const point =
     mapStations.data?.find(
@@ -86,6 +108,15 @@ export function AlertMapPicker({
         item.name.replace(/역$/, '') === stationName?.replace(/역$/, '') &&
         item.lineName === line?.lineName,
     ) ?? stationPoint;
+  /** 같은 이름의 역은 하나로 묶고 지나는 호선을 함께 보여준다. */
+  const nearbyStations = nearest(selection?.transport === 'subway' ? (mapStations.data ?? []) : [], position, 40)
+    .reduce<{ name: string; point: Point; distance: number; lineNames: string[] }[]>((list, { item, distance }) => {
+      const same = list.find((entry) => plain(entry.name) === plain(item.name));
+      if (!same) list.push({ name: plain(item.name), point: { latitude: item.latitude, longitude: item.longitude }, distance, lineNames: [item.lineName] });
+      else if (!same.lineNames.includes(item.lineName)) same.lineNames.push(item.lineName);
+      return list;
+    }, [])
+    .slice(0, 12);
   const complete = useCallback(
     (params: Record<string, string>) => {
       if (!selection || opening || isWidget) return;
@@ -126,10 +157,9 @@ export function AlertMapPicker({
     useWidgetSelection.getState().finishMapSelection();
     router.dismissTo('/widgets');
   };
-  const chooseSubwayDirection = (next: typeof target) => {
+  const chooseDirection = (next: SubwayTarget) => {
     if (opening || !selection || !line || !stationName || (selection.kind === 'location' && !point))
       return;
-    setTarget(next);
     complete({
       stationName,
       lineId: line.lineId,
@@ -143,13 +173,20 @@ export function AlertMapPicker({
     });
   };
   if (!selection) return null;
-  const groups = groupBusArrivals(bus.data ?? []);
   const isBus = selection.transport === 'bus';
-  const selected = isBus ? Boolean(busStop) : Boolean(stationName);
+  const step = isBus
+    ? (busStop ? 'bus' : 'place')
+    : !stationName ? 'place' : isWidget || changingLine || (station.data && !line) ? 'line' : 'direction';
+  const order = isBus ? ['place', 'bus'] : ['place', 'line', 'direction'];
+  const pageKey = `${selection.transport}:${step}`;
+  const stopLabel = isBus ? '정류소' : '역';
+  const labels = isWidget
+    ? ['교통수단', stopLabel, isBus ? '버스' : '방면', ...(isBus ? [] : ['열차'])]
+    : ['종류', stopLabel, isBus ? '버스' : '방면', '조건', '확인'];
 
   return (
     <MapBottomSheet
-      compactHeight={selected ? 240 : undefined}
+      compactHeight={160}
       snap={snap}
       onChangeSnap={setSnap}
       onHeightChange={onHeightChange}
@@ -157,229 +194,201 @@ export function AlertMapPicker({
       surfaceStyle={s.surface}
       toolbar={
         <View style={s.toolbar}>
-          <SetupProgress
-            current={isWidget && isBus && selected ? 2 : 1}
-            labels={
-              isWidget
-                ? ['교통수단', '지도 선택', '즐겨찾기 추가']
-                : ['알림 종류', '지도 선택', '알림 설정']
-            }
-            showTitle={false}
-          />
-          <Text style={s.title}>
-            {isBus
-              ? selected
-                ? isWidget
-                  ? '즐겨찾기에 넣을 버스를 선택해주세요'
-                  : '알림 받고 싶은 버스를 선택해주세요'
-                : '정류소를 선택해주세요'
-              : selected
-                ? isWidget
-                  ? '즐겨찾기에 넣을 호선을 선택해주세요'
-                  : '알림 받고 싶은 방면을 선택해주세요'
-                : '지하철역을 선택해주세요'}
-          </Text>
+          <SetupSteps labels={labels} current={step === 'place' ? 1 : 2} progress={step === 'line' && !isWidget ? 0.5 : 1} />
         </View>
       }
     >
-      <View style={[s.panel, { paddingBottom: 16 }]}>
-        {selection.transport === 'bus' ? (
-          busStop ? (
-            <>
-              <Text style={s.subtitle}>선택한 정류소 · {busStop.name}</Text>
-              <ScrollView style={s.list}>
-                {groups.map((group) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    key={`${group.routeId}:${group.stationSeq ?? ''}`}
-                    style={({ pressed }) => [s.row, pressed && s.pressed]}
+      <SetupPager pageKey={pageKey} index={order.indexOf(step)}>
+        {(key) => {
+          const page = key.split(':')[1];
+          if (page === 'bus')
+            return (
+              <BusPage
+                stop={busStop}
+                disabled={opening}
+                query={bus}
+                onSelect={(group, stop) => {
+                  if (isWidget) {
+                    void addWidget({
+                      id: `bus:${stop.id}:${group.routeId}:${group.stationSeq ?? ''}`,
+                      transport: 'bus',
+                      title: `${group.busNumber}번`,
+                      color: getBusRouteBadge(group.routeType)?.color,
+                      stationName: stop.name,
+                      latitude: stop.latitude,
+                      longitude: stop.longitude,
+                      stationId: stop.id,
+                      routeId: group.routeId,
+                      stationSeq: group.stationSeq,
+                      directionLabel: busDirection(group) ?? '방면 정보 없음',
+                    });
+                    return;
+                  }
+                  complete({
+                    stationId: stop.id,
+                    stationName: stop.name,
+                    latitude: String(stop.latitude),
+                    longitude: String(stop.longitude),
+                    routeId: group.routeId,
+                    busNumber: group.busNumber,
+                    ...(group.stationSeq === undefined ? {} : { stationSeq: String(group.stationSeq) }),
+                  });
+                }}
+              />
+            );
+          if (page === 'line')
+            return (
+              <SetupPage compact eyebrow={stationName ? `${plain(stationName)}역` : undefined} title="몇 호선을 타나요?">
+                {lines.map((item) => (
+                  <ChoiceCard
+                    key={item.lineId}
+                    label={item.lineName}
                     disabled={opening}
+                    left={<VehicleDot transport="subway" size={40} color={subwayLineColor(item.lineName, item.color)} />}
                     onPress={() => {
-                      if (isWidget) {
-                        void addWidget({
-                          id: `bus:${busStop.id}:${group.routeId}:${group.stationSeq ?? ''}`,
-                          transport: 'bus',
-                          title: `${group.busNumber}번`,
-                          color: getBusRouteBadge(group.routeType)?.color,
-                          stationName: busStop.name,
-                          latitude: busStop.latitude,
-                          longitude: busStop.longitude,
-                          stationId: busStop.id,
-                          routeId: group.routeId,
-                          stationSeq: group.stationSeq,
-                          directionLabel:
-                            group.first.direction ||
-                            (group.first.nextStopName
-                              ? `${group.first.nextStopName} 방면`
-                              : '방면 정보 없음'),
+                      setChangingLine(false);
+                      if (stationName) onSelectStation(stationName, item.lineName);
+                      if (isWidget && stationName) {
+                        setOpening(true);
+                        router.push({
+                          pathname: '/widget-direction',
+                          params: { stationName, lineId: item.lineId, lineName: item.lineName },
                         });
-                        return;
                       }
-                      complete({
-                        stationId: busStop.id,
-                        stationName: busStop.name,
-                        latitude: String(busStop.latitude),
-                        longitude: String(busStop.longitude),
-                        routeId: group.routeId,
-                        busNumber: group.busNumber,
-                        ...(group.stationSeq === undefined
-                          ? {}
-                          : { stationSeq: String(group.stationSeq) }),
-                      });
                     }}
-                  >
-                    <Text style={s.route}>{group.busNumber}</Text>
-                    <Text style={s.detail}>
-                      {group.first.direction ?? group.first.nextStopName ?? group.routeType}
-                    </Text>
-                  </Pressable>
+                  />
                 ))}
-                {bus.isPending ? (
-                  <ListSkeleton rows={3} />
-                ) : !groups.length ? (
-                  <Text style={s.message}>
-                    {bus.isError ? '버스 정보를 불러오지 못했어요.' : '선택 가능한 버스가 없어요.'}
-                  </Text>
+                {station.isPending ? <ListSkeleton rows={3} /> : station.isError ? (
+                  <Button variant="weak" title="호선 다시 조회" onPress={() => void station.refetch()} />
                 ) : null}
-                {bus.isError ? (
-                  <Pressable accessibilityRole="button" onPress={() => void bus.refetch()}>
-                    <Text style={s.link}>다시 조회</Text>
-                  </Pressable>
-                ) : null}
-              </ScrollView>
-            </>
-          ) : null
-        ) : stationName ? (
-          <>
-            <Text style={s.subtitle}>선택한 역 · {stationName.replace(/역$/, '')}역</Text>
-            <ScrollView
-              horizontal
-              style={s.chipsScroll}
-              contentContainerStyle={s.chips}
-              showsHorizontalScrollIndicator={false}
-            >
-              {lines.map((item) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: line?.lineId === item.lineId }}
-                  key={item.lineId}
-                  disabled={opening}
-                  style={({ pressed }) => [
-                    s.chip,
-                    line?.lineId === item.lineId && s.active,
-                    pressed && s.pressed,
-                  ]}
-                  onPress={() => {
-                    onSelectLine(item.lineName);
-                    setTarget({ direction: '' });
-                    if (isWidget && stationName) {
-                      setOpening(true);
-                      router.push({
-                        pathname: '/widget-direction',
-                        params: { stationName, lineId: item.lineId, lineName: item.lineName },
-                      });
-                    }
-                  }}
-                >
-                  <Text style={s.route}>{item.lineName}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            {!isWidget && line ? (
-              <ScrollView style={s.list}>
-                {!(
-                  options.length <= 1 &&
-                  (station.isLoading || timetable.isLoading || live.isLoading)
-                ) && (
-                  <SubwayDestinationPicker
-                    directionOnly
+              </SetupPage>
+            );
+          if (page === 'direction') {
+            const loading = options.length <= 1 && (station.isLoading || timetable.isLoading || live.isLoading);
+            const unlocated = selection.kind === 'location' && !point;
+            return (
+              <SetupPage
+                compact
+                eyebrow={stationName ? `${plain(stationName)}역${line ? ` · ${line.lineName}` : ''}` : undefined}
+                title="어느 방면으로 가나요?"
+              >
+                {loading ? <ListSkeleton rows={2} /> : (
+                  <SubwayDirectionChoices
                     options={options}
-                    value={target}
-                    onChange={chooseSubwayDirection}
-                    disabled={opening || (selection.kind === 'location' && !point)}
+                    value={selection.resume?.direction}
+                    disabled={opening || unlocated}
+                    onSelect={chooseDirection}
                   />
                 )}
-                {options.length <= 1 &&
-                (station.isLoading || timetable.isLoading || live.isLoading) ? (
-                  <ListSkeleton rows={3} />
-                ) : options.length <= 1 ? (
-                  <Text style={s.message}>선택 가능한 방면 정보가 없어요.</Text>
-                ) : null}
+                {!loading && options.length <= 1 ? <Text style={type.body}>고를 수 있는 방면 정보가 없어요.</Text> : null}
+                {unlocated && !loading ? <Text style={type.body}>역 위치를 확인한 뒤 고를 수 있어요.</Text> : null}
                 {station.isError || timetable.isError || live.isError ? (
-                  <Pressable
-                    accessibilityRole="button"
+                  <Button
+                    variant="weak"
+                    title="방면 다시 조회"
                     onPress={() => {
                       void station.refetch();
                       void timetable.refetch();
                       void live.refetch();
                     }}
-                  >
-                    <Text style={s.link}>방면 정보 다시 조회</Text>
-                  </Pressable>
+                  />
                 ) : null}
-                {selection.kind === 'location' && !point ? (
-                  <Text style={s.message}>역 위치를 확인한 뒤 선택할 수 있어요.</Text>
+                {lines.length > 1 ? (
+                  <Button variant="neutral" title="다른 호선 고르기" disabled={opening} onPress={() => setChangingLine(true)} />
                 ) : null}
-              </ScrollView>
-            ) : station.isPending ? (
-              <ListSkeleton rows={3} />
-            ) : station.isError ? (
-              <Pressable accessibilityRole="button" onPress={() => void station.refetch()}>
-                <Text style={s.link}>호선 다시 조회</Text>
-              </Pressable>
-            ) : null}
-          </>
-        ) : null}
-      </View>
+              </SetupPage>
+            );
+          }
+          return key.startsWith('bus') ? (
+            <SetupPage compact title="어느 정류소에서 타나요?" description="지도에서 누르거나 아래에서 골라주세요.">
+              {nearest(nearbyStops, position, 12).map(({ item, distance }) => {
+                const number = normalizeBusStopNumber(item.arsId);
+                return (
+                  <ChoiceCard
+                    key={item.id}
+                    label={item.name}
+                    description={number ?? undefined}
+                    left={<VehicleDot transport="bus" size={40} color={tone.accent} />}
+                    right={<Text style={type.strong}>{distanceText(distance)}</Text>}
+                    onPress={() => onSelectStop(item)}
+                  />
+                );
+              })}
+              {!nearbyStops.length ? <Text style={type.body}>보이는 정류소가 없어요. 지도를 옮기거나 위에서 검색해주세요.</Text> : null}
+            </SetupPage>
+          ) : (
+            <SetupPage compact title="어느 역에서 타나요?" description="지도에서 누르거나 아래에서 골라주세요.">
+              {nearbyStations.map(({ name, point: at, distance, lineNames }) => (
+                <ChoiceCard
+                  key={name}
+                  label={`${plain(name)}역`}
+                  description={lineNames.join(' · ')}
+                  left={<VehicleDot transport="subway" size={40} color={subwayLineColor(lineNames[0])} />}
+                  right={<Text style={type.strong}>{distanceText(distance)}</Text>}
+                  onPress={() => onSelectStation(name, lineNames.length === 1 ? lineNames[0] : '', at)}
+                />
+              ))}
+              {mapStations.isPending ? <ListSkeleton rows={3} /> : null}
+            </SetupPage>
+          );
+        }}
+      </SetupPager>
     </MapBottomSheet>
   );
 }
+
+type BusGroup = ReturnType<typeof groupBusArrivals>[number];
+const busDirection = ({ first }: BusGroup) => {
+  const name = (first.direction || first.nextStopName)?.replace(/\s*방면$/, '').trim();
+  return name ? `${name} 방면` : undefined;
+};
+
+/** 정류소를 지나는 버스. 뒤로 넘어가는 동안에도 마지막 정류소 내용을 유지한다. */
+function BusPage({ stop, query, disabled, onSelect }: {
+  stop: BusStop | null;
+  query: ReturnType<typeof useBusArrivals>;
+  disabled: boolean;
+  onSelect: (group: BusGroup, stop: BusStop) => void;
+}) {
+  const groups = groupBusArrivals(query.data ?? []);
+  const [shown, setShown] = useState({ stop, groups });
+  if (stop && (shown.stop !== stop || shown.groups.length !== groups.length)) setShown({ stop, groups });
+  const items = stop ? groups : shown.groups;
+  return (
+    <SetupPage compact eyebrow={(stop ?? shown.stop)?.name} title="어떤 버스를 타나요?">
+      {items.map((group) => {
+        const { first } = group;
+        const time = formatEta(first.etaSeconds, first.serviceStatus, first.etaPrecision, first.etaSource, first).replace('배차 기준 ', '');
+        return (
+          <ChoiceCard
+            key={`${group.routeId}:${group.stationSeq ?? ''}`}
+            label={`${group.busNumber}번`}
+            description={busDirection(group) ?? group.routeType}
+            disabled={disabled}
+            left={<VehicleDot transport="bus" size={40} color={getBusRouteBadge(group.routeType)?.color} />}
+            right={time === '—' ? undefined : <Text style={type.strong}>{time}</Text>}
+            onPress={() => { if (stop) onSelect(group, stop); }}
+          />
+        );
+      })}
+      {query.isPending && stop ? (
+        <ListSkeleton rows={3} />
+      ) : query.isError ? (
+        <Button variant="weak" title="버스 정보 다시 조회" onPress={() => void query.refetch()} />
+      ) : !items.length ? (
+        <Text style={type.body}>고를 수 있는 버스가 없어요.</Text>
+      ) : null}
+    </SetupPage>
+  );
+}
+
 const s = StyleSheet.create({
   surface: {
     borderWidth: 0,
     borderBottomWidth: 0,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     boxShadow: appShadows.floating,
   },
-  toolbar: { paddingHorizontal: 16, paddingBottom: 12, gap: 8 },
-  panel: { flex: 1, minHeight: 0, paddingHorizontal: 16, gap: 8 },
-  title: {
-    fontSize: 26,
-    lineHeight: 34,
-    letterSpacing: -0.6,
-    fontWeight: '600',
-    color: mapUi.text,
-  },
-  subtitle: { fontSize: 13, lineHeight: 20, color: mapUi.secondaryText, marginBottom: 4 },
-  list: { flex: 1, minHeight: 0 },
-  chipsScroll: { flexGrow: 0, flexShrink: 0, maxHeight: 64 },
-  row: {
-    minHeight: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E4E6E9',
-    paddingVertical: 14,
-    backgroundColor: mapUi.background,
-  },
-  route: { fontSize: 16, fontWeight: '600', color: mapUi.text },
-  detail: { fontSize: 13, color: mapUi.secondaryText, flexShrink: 1 },
-  message: { color: mapUi.secondaryText, paddingVertical: 16 },
-  link: { color: mapUi.blue, paddingVertical: 12, minHeight: 44 },
-  chips: { gap: 8, paddingVertical: 8 },
-  chip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: mapUi.background,
-    borderWidth: 1,
-    borderColor: mapUi.border,
-  },
-  active: { backgroundColor: mapUi.blueSurface, borderColor: mapUi.accentBorder },
-  pressed: { backgroundColor: mapUi.blueSurface },
+  toolbar: { paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.s },
 });

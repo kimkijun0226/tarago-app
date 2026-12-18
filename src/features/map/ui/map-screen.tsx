@@ -67,6 +67,8 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
     subwayLineChoices,
     selectSubwayLineChoice,
     selectedRoute,
+    busStops,
+    selectBusStop,
     configureRouteAlert,
     routeAlertReady,
     closeRoute,
@@ -95,6 +97,12 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
     setSubwaySheetSnap,
     selectSubwayStation,
   } = useMapController(mode);
+  // 고르는 시트는 닫히지 않고 내용만 넘어가므로, 선택을 바꿔도 시트가 알려준 높이를 유지한다.
+  const [pickerHeight, setPickerHeight] = useState(0);
+  const onPickerHeight = useCallback((height: number) => {
+    setPickerHeight(height);
+    setSheetHeight(height);
+  }, [setSheetHeight]);
   const cancelAlertSelection = useCallback(() => {
     resetAlertMapSelection();
     if (mode === 'widget') {
@@ -105,15 +113,21 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
       router.navigate('/alerts');
     }
   }, [resetAlertMapSelection, finishAlertSelection, mode]);
+  /** 고른 정류소나 역이 있으면 그것부터 되돌리고, 없으면 종류 선택으로 나간다. */
+  const backInSelection = useCallback(() => {
+    if (selectedBusStop) closeBusStop();
+    else if (subwayStation) closeSubway();
+    else cancelAlertSelection();
+  }, [selectedBusStop, subwayStation, closeBusStop, closeSubway, cancelAlertSelection]);
   useFocusEffect(
     useCallback(() => {
       if (!alertSelection) return;
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        cancelAlertSelection();
+        backInSelection();
         return true;
       });
       return () => subscription.remove();
-    }, [alertSelection, cancelAlertSelection]),
+    }, [alertSelection, backInSelection]),
   );
   /** 정착 높이 상태 대신 시트의 UI 스레드 위치를 사용해 드래그 중에도 버튼을 동기화한다. */
   const sheetPosition = useSharedValue(screenHeight);
@@ -155,14 +169,14 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
   const goBackInMap = useCallback(() => {
     if (subwayLineChoices.length) closeSubway();
     else if (searchActive && !selectedBusStop && !subwayStation) searchBack.current?.();
-    else if (alertSelection) cancelAlertSelection();
+    else if (alertSelection) backInSelection();
     else if (selectedRoute && showRouteSheet) closeRoute();
     else if (selectedBusStop) closeBusStop();
     else if (subwayStation) subwayBack.current?.();
     else if (selectedPlace) searchBack.current?.();
     else if (mode === 'widget') cancelAlertSelection();
   }, [
-    alertSelection, cancelAlertSelection, closeBusStop, closeRoute, closeSubway, mode, searchActive, subwayLineChoices.length,
+    alertSelection, backInSelection, cancelAlertSelection, closeBusStop, closeRoute, closeSubway, mode, searchActive, subwayLineChoices.length,
     selectedBusStop, selectedPlace, selectedRoute, showRouteSheet, subwayStation,
   ]);
 
@@ -170,9 +184,13 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={
-        mode === 'widget' ? '즐겨찾기 교통수단 선택으로 돌아가기' : '알림 설정으로 돌아가기'
+        selectedBusStop
+          ? '정류소 다시 선택'
+          : subwayStation
+            ? '역 다시 선택'
+            : mode === 'widget' ? '즐겨찾기 교통수단 선택으로 돌아가기' : '알림 설정으로 돌아가기'
       }
-      onPress={cancelAlertSelection}
+      onPress={backInSelection}
       style={[styles.backButton, { top: insets.top + 12, backgroundColor: colors.surface }]}
     >
       <SymbolView
@@ -223,7 +241,7 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
           top: insets.top + 76,
           // 선택 시 가림 영역은 고정해 시트 드래그가 지도 카메라를 바꾸지 않도록 한다.
           bottom:
-            (alertSelection ? sheetHeight + 8 : locationBottomPadding) ??
+            (alertSelection ? (searchActive ? sheetHeight : pickerHeight) + 8 : locationBottomPadding) ??
             (selectedBusStop || subwayStation || searchMapActive
               ? screenHeight * 0.47 + insets.bottom + 8
               : 0),
@@ -421,15 +439,16 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
       {alertSelection && !searchActive ? (
         <AlertMapPicker
           mode={mode}
-          key={`${alertSelection.requestId}:${selectedBusStop?.id ?? subwayStation ?? ''}:${subwayLineName ?? ''}`}
+          key={alertSelection.requestId}
           busStop={selectedBusStop}
           stationName={subwayStation}
           initialLineName={subwayLineName}
           stationPoint={selectedPlace}
-          onSelectLine={(lineName) => {
-            if (subwayStation) void selectSubwayStation(subwayStation, lineName);
-          }}
-          onHeightChange={setSheetHeight}
+          position={position ?? initialPosition}
+          nearbyStops={busStops}
+          onSelectStop={(stop) => void selectBusStop(stop)}
+          onSelectStation={(name, lineName, point) => void selectSubwayStation(name, lineName, point)}
+          onHeightChange={onPickerHeight}
           animatedPosition={sheetPosition}
         />
       ) : null}
