@@ -1,5 +1,5 @@
 import { space, tone } from '@/shared/ui/design';
-import { IconButton, Result } from '@/shared/ui/tds';
+import { Result } from '@/shared/ui/tds';
 import { EdgeBack } from '@/shared/ui/edge-back';
 import { ArrivalTimeRefresh } from '@/shared/ui/arrival-time-entrance';
 import { useBusArrivals } from '@/features/bus-stop/model/use-bus-arrivals';
@@ -13,7 +13,7 @@ import { isArrivalRefreshQuery, waitForForegroundRefresh } from '@/shared/api/fo
 import { ListSkeleton } from '@/shared/ui/loading-skeleton';
 import { TransportSelector } from '@/shared/ui/transport-selector';
 import { AlertKindSelector } from './alert-kind-selector';
-import { AppHeader } from '@/shared/ui/app-header';
+import { AddCard } from '@/shared/ui/add-card';
 import Animated, { Easing, ReduceMotion, useAnimatedRef, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
@@ -226,25 +226,6 @@ export function AlertsScreenContent({
         }}
         edges={{ top: true, left: true, right: true, bottom: true }}
       >
-        <View style={styles.header}>
-          <AppHeader
-            title="알림"
-            large
-            right={
-              <View style={styles.actions}>
-                <AlertHistoryBell disabled={busy} />
-                {hasAlerts && (
-                  <IconButton
-                    name={{ ios: 'plus', android: 'add' }}
-                    label={`${transport === 'bus' ? '버스' : '지하철'} 알림 생성`}
-                    disabled={busy}
-                    onPress={startAdding}
-                  />
-                )}
-              </View>
-            }
-          />
-        </View>
         <Animated.View style={[{ overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }, refreshSpace]}>
           {refreshing && <ActivityIndicator color={tone.accent} accessibilityLabel="새로고침 중" />}
         </Animated.View>
@@ -269,7 +250,13 @@ export function AlertsScreenContent({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
-          <TransportSelector value={transport} onChange={setTransport} disabled={busy} />
+          {/* 큰 제목 대신 교통수단 선택 옆에 알림 내역 종만 둔다. */}
+          <View style={styles.top}>
+            <View style={styles.flex}>
+              <TransportSelector value={transport} onChange={setTransport} disabled={busy} />
+            </View>
+            <AlertHistoryBell disabled={busy} />
+          </View>
           {listError && !hasAlerts && (
             <Result
               image={null}
@@ -307,6 +294,7 @@ export function AlertsScreenContent({
                 },
               }}
               all
+              onAdd={startAdding}
               scrollableRef={scrollRef}
               onDragActive={onDragActive}
               dismissVersion={dismissVersion}
@@ -322,6 +310,7 @@ export function AlertsScreenContent({
                 },
               }}
               all
+              onAdd={startAdding}
               scrollableRef={scrollRef}
               onDragActive={onDragActive}
               dismissVersion={dismissVersion}
@@ -395,7 +384,10 @@ function BusAlertsPanel({
   onDragActive,
   dismissVersion,
   flow,
+  onAdd,
 }: {
+  /** 목록 끝 추가 타일을 누를 때 호출한다. */
+  onAdd?: () => void;
   /** 초안을 편집할 때만 넘긴다. */
   flow?: AlertFlowProps;
   state: ReturnType<typeof useAlertScreen>;
@@ -444,7 +436,7 @@ function BusAlertsPanel({
       ) : (
         <>
           {visibleAlerts.length > 0 && (
-            <EditableAlertList transport="bus" scrollableRef={scrollableRef} onDragActive={onDragActive} dismissVersion={dismissVersion} items={visibleAlerts} disabled={busy} render={(alert, editing, beginEditing) => {
+            <EditableAlertList transport="bus" footer={onAdd && <AddCard tile label="알림 추가" disabled={busy} onPress={onAdd} />} scrollableRef={scrollableRef} onDragActive={onDragActive} dismissVersion={dismissVersion} items={visibleAlerts} disabled={busy} render={(alert, editing, beginEditing) => {
               const kind = all ? (alert.scheduledEnabled ? 'time' : 'location') : selectedKind;
               return (
                 <BusSavedCard
@@ -502,7 +494,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   page: { flex: 1, backgroundColor: tone.canvas },
   editorPage: { flex: 1, backgroundColor: tone.page },
-  header: { paddingHorizontal: space.m },
-  actions: { flexDirection: 'row' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   content: { flexGrow: 1, paddingHorizontal: space.m, paddingTop: space.s, paddingBottom: space.l, gap: space.m },
 });

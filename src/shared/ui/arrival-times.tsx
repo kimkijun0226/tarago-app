@@ -20,11 +20,15 @@ export function ArrivalTimes({ rows, loading = false, stacked = false }: { rows:
         const time = row.time && row.time !== '—' ? row.time : '정보 없음';
         const soon = /^(곧|진입|도착)/.test(time);
         const quiet = !/\d/.test(time) && !soon;
-        const label = [row.label, row.note].filter(Boolean).join(' · ');
+        // 좁은 칸에서는 방면이 잘리지 않게 남은 정류장 같은 덧붙임을 시간 옆으로 옮긴다.
+        const label = stacked ? row.label : [row.label, row.note].filter(Boolean).join(' · ');
         return (
-          <View key={index} style={stacked ? s.stacked : s.row} accessible accessibilityLabel={`${index ? '다음' : '이번'} ${label} ${time}`}>
+          <View key={index} style={stacked ? s.stacked : s.row} accessible accessibilityLabel={`${index ? '다음' : '이번'} ${[row.label, row.note].filter(Boolean).join(' ')} ${time}`}>
             <Text numberOfLines={1} style={[stacked ? type.small : type.body, s.label]}>{label || (index ? '다음 차' : '이번 차')}</Text>
-            <Text numberOfLines={1} style={[s.time, index > 0 && s.later, quiet && s.quiet, soon && s.soon]}>{time}</Text>
+            <Text numberOfLines={1} style={[s.time, index > 0 && s.later, quiet && s.quiet, soon && s.soon]}>
+              {time}
+              {stacked && row.note && !quiet ? <Text style={s.note}>  {row.note}</Text> : null}
+            </Text>
           </View>
         );
       })}
@@ -41,5 +45,6 @@ const s = StyleSheet.create({
   later: { fontWeight: '400', color: palette.grey700 },
   quiet: { fontWeight: '400', color: palette.grey500 },
   soon: { color: tone.danger },
+  note: { ...type.small, fontWeight: '500' },
   loading: { height: 56, justifyContent: 'center', alignItems: 'flex-start' },
 });

@@ -173,6 +173,7 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
   const note = (index: number) => props.transport === 'bus' ? notes[index] : undefined;
   return (
     <ArrivalTimes
+      stacked
       loading={pending}
       rows={[first, next].map((time, index) => ({ time, label: label(index), note: note(index) }))}
     />

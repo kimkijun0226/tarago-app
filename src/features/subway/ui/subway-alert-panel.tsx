@@ -1,3 +1,4 @@
+import { AddCard } from '@/shared/ui/add-card';
 import { EditableAlertList } from '@/features/bus-alert/ui/editable-alert-list';
 import { ListSkeleton } from '@/shared/ui/loading-skeleton';
 import { AlertArrivalTimes, AlertTodayControl } from '@/features/bus-alert/ui/alert-arrival-times';
@@ -26,7 +27,10 @@ export function SubwayAlertsPanel({
   onDragActive,
   dismissVersion,
   flow,
+  onAdd,
 }: {
+  /** 목록 끝 추가 타일을 누를 때 호출한다. */
+  onAdd?: () => void;
   /** 초안을 편집할 때만 넘긴다. */
   flow?: AlertFlowProps;
   state: ReturnType<typeof useSubwayAlertScreen>;
@@ -69,7 +73,7 @@ export function SubwayAlertsPanel({
       ) : (
         <>
           {visibleAlerts.length > 0 && (
-            <EditableAlertList transport="subway" scrollableRef={scrollableRef} onDragActive={onDragActive} dismissVersion={dismissVersion} items={visibleAlerts} disabled={busy} render={(alert, editing, beginEditing) => {
+            <EditableAlertList transport="subway" footer={onAdd && <AddCard tile label="알림 추가" disabled={busy} onPress={onAdd} />} scrollableRef={scrollableRef} onDragActive={onDragActive} dismissVersion={dismissVersion} items={visibleAlerts} disabled={busy} render={(alert, editing, beginEditing) => {
               const kind = all
                 ? alert.scheduledEnabled !== false
                   ? 'time'
