@@ -10,7 +10,12 @@ import { SubwayLineChoiceSheet } from './subway-line-choice-sheet';
 import { SubwayArrivalSheet } from '@/features/subway/ui/subway-arrival-sheet';
 import { mapUi } from '@/shared/ui/map-design-tokens';
 import { MapView } from '@/shared/ui/map/map-view';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSavedPlaces } from '@/features/places/model/saved-places';
+import { placeIcon } from '@/features/places/model/place-icons';
+import { PLACE_GLYPHS } from '@/features/places/model/place-glyphs';
+import type { MapMarker } from '@/shared/ui/map/map-view';
+import type { Point } from '@/shared/types/geo';
 import { router, useFocusEffect } from 'expo-router';
 import { useWidgetSelection } from '@/features/widgets/model/widget-selection';
 import { useMapSelection, type MapSelectionMode } from '@/features/map/model/map-selection';
@@ -97,6 +102,26 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
     setSubwaySheetSnap,
     selectSubwayStation,
   } = useMapController(mode);
+  /** 내 장소는 지도 탭에서 늘 보이고, 누르면 고치는 화면을 연다. 알림·즐겨찾기 선택 중에는 숨긴다. */
+  const places = useSavedPlaces((state) => state.places);
+  const showPlaces = mode === 'map' && !alertSelection;
+  const allMarkers = useMemo<MapMarker[]>(() => showPlaces
+    ? [...markers, ...places.map((place) => ({
+        id: `place:${place.id}`,
+        latitude: place.latitude,
+        longitude: place.longitude,
+        caption: place.name,
+        captionMinZoom: 0,
+        icon: { name: placeIcon(place.icon).name, color: place.color, glyph: PLACE_GLYPHS[place.icon] },
+      }))]
+    : markers, [markers, places, showPlaces]);
+  const handleMarkerPress = useCallback((id: string) => {
+    if (id.startsWith('place:')) router.push({ pathname: '/place-edit', params: { id: id.slice(6) } });
+    else onMarkerPress(id);
+  }, [onMarkerPress]);
+  const openPlace = useCallback((place: Point) => {
+    mapRef.current?.animateCameraTo({ ...place, zoom: 16, duration: 400 });
+  }, [mapRef]);
   // 고르는 시트는 닫히지 않고 내용만 넘어가므로, 선택을 바꿔도 시트가 알려준 높이를 유지한다.
   const [pickerHeight, setPickerHeight] = useState(0);
   const onPickerHeight = useCallback((height: number) => {
@@ -200,6 +225,15 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
       />
     </Pressable>
   );
+  const mapPadding = {
+    top: insets.top + 76,
+    // 선택 시 가림 영역은 고정해 시트 드래그가 지도 카메라를 바꾸지 않도록 한다.
+    bottom:
+      (alertSelection ? (searchActive ? sheetHeight : pickerHeight) + 8 : locationBottomPadding) ??
+      (selectedBusStop || subwayStation || searchMapActive
+        ? screenHeight * 0.47 + insets.bottom + 8
+        : 0),
+  };
   if (!initialPosition)
     return (
       <EdgeBack enabled={canGoBackInMap} onBack={goBackInMap}>
@@ -226,7 +260,7 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
           zoom: alertSelection ? (alertSelection.transport === 'subway' ? 17 : 15) : 17,
         }}
         subwaySelection={alertSelection?.transport === 'subway'}
-        markers={markers}
+        markers={allMarkers}
         lines={lines}
         position={position}
         logoBottomInset={
@@ -237,18 +271,10 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
             ? 6
             : Math.max(insets.bottom + 72, sheetHeight + insets.bottom + 20)
         }
-        padding={{
-          top: insets.top + 76,
-          // 선택 시 가림 영역은 고정해 시트 드래그가 지도 카메라를 바꾸지 않도록 한다.
-          bottom:
-            (alertSelection ? (searchActive ? sheetHeight : pickerHeight) + 8 : locationBottomPadding) ??
-            (selectedBusStop || subwayStation || searchMapActive
-              ? screenHeight * 0.47 + insets.bottom + 8
-              : 0),
-        }}
+        padding={mapPadding}
         onReady={onMapInitialized}
         onCameraIdle={onCameraIdle}
-        onMarkerPress={onMarkerPress}
+        onMarkerPress={handleMarkerPress}
         onSymbolPress={onSymbolPress}
       />
 
@@ -409,6 +435,7 @@ export default function MapScreen({ mode = 'map' }: { mode?: MapSelectionMode })
           onSubway={openSubway}
           onSearchActiveChange={onSearchActiveChange}
           suspended={Boolean(subwayStation || selectedBusStop || selectedPlace)}
+          onSavedPlace={showPlaces ? openPlace : undefined}
         />
       </Animated.View>
 

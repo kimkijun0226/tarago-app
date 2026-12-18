@@ -1,4 +1,5 @@
 import { useAlertNames } from '@/shared/model/alert-names';
+import { useSavedPlaces } from '@/features/places/model/saved-places';
 import { useWidgetSelection } from '@/features/widgets/model/widget-selection';
 /** @fileoverview 앱 전체의 Provider와 최상위 Router를 연결하는 조립 지점. Query·알림 런타임·제스처를 한 번 설치한다. */
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
@@ -37,6 +38,7 @@ export default function RootLayout() {
   useEffect(() => {
     void useWidgetSelection.getState().initialize();
     void useAlertNames.getState().initialize();
+    void useSavedPlaces.getState().initialize();
     focusManager.setFocused(AppState.currentState === 'active');
 
     /** 앱의 활성·백그라운드 전환을 Query focusManager에 전달하는 구독이다. 레이아웃 해제 시 제거한다. */
@@ -87,6 +89,7 @@ export default function RootLayout() {
             <Stack.Screen name="widget-add" />
             <Stack.Screen name="widget-direction" />
             <Stack.Screen name="widget-map" options={{ gestureEnabled: false }} />
+            <Stack.Screen name="place-edit" />
           </Stack>
           <RecoveryOverlay />
         </ThemeProvider>

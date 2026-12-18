@@ -13,6 +13,8 @@ type Props = {
   onSheetHeight: (height: number) => void;
   onClose: () => void;
   onSubway: () => void;
+  /** 있으면 '내 장소로 저장' 버튼을 보인다. */
+  onSave?: () => void;
 };
 
 /**
@@ -20,7 +22,7 @@ type Props = {
  * @param props 장소와 닫기·지하철 진입 동작.
  * @returns 지도 아래 장소 상세 카드. 동작은 부모의 최신 상태를 사용하므로 메모화하지 않는다.
  */
-export function PlaceDetail({ place, onSheetHeight, onClose, onSubway }: Props) {
+export function PlaceDetail({ place, onSheetHeight, onClose, onSubway, onSave }: Props) {
   /** 공통 앱 색상을 읽어 지도 전용 팔레트의 기본값으로 사용한다. */
   const { colors: appColors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -102,6 +104,25 @@ export function PlaceDetail({ place, onSheetHeight, onClose, onSubway }: Props) 
             <Text style={{ color: colors.accent, fontSize: 13, fontWeight: '600' }}>
               실시간 도착
             </Text>
+          </Pressable>
+        ) : null}
+        {onSave ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={onSave}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingHorizontal: 16,
+              minHeight: 44,
+              borderRadius: 16,
+              backgroundColor: colors.accentSurface,
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <SymbolView name={{ ios: 'plus', android: 'add' }} size={16} weight="semibold" tintColor={colors.accent} />
+            <Text style={{ color: colors.accent, fontSize: 16, fontWeight: '600' }}>내 장소로 저장</Text>
           </Pressable>
         ) : null}
       </View>

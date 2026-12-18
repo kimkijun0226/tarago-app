@@ -13,6 +13,9 @@ import { MapSearchResults, MapSearchResultsHeader } from './map-search-results';
 import { MobilitySearchBar } from './mobility-search-bar';
 import { PlaceDetail } from './place-detail';
 import { PlaceSearchResults } from './place-search-results';
+import { router } from 'expo-router';
+import { useSavedPlaces, MAX_PLACES, type SavedPlace } from '@/features/places/model/saved-places';
+import { SavedPlaceChips } from '@/features/places/ui/saved-place-chips';
 
 type Props = {
   backRef?: Ref<() => void>;
@@ -31,6 +34,8 @@ type Props = {
   selectedSearchId: string | null;
   selectedPlace: Place | null;
   onSearchSelect: (place: Place) => void;
+  /** 검색 화면의 내 장소를 눌렀을 때 지도를 그곳으로 옮긴다. 없으면 내 장소 줄과 저장 버튼을 숨긴다. */
+  onSavedPlace?: (place: SavedPlace) => void;
 };
 
 /** 알림 검색은 현재 교통수단으로 한정하고 선택 즉시 기존 알림 지도 패널로 연결한다. */
@@ -51,7 +56,9 @@ export function MobilitySearch({
   selectedSearchId,
   selectedPlace,
   onSearchSelect,
+  onSavedPlace,
 }: Props) {
+  const savedPlaces = useSavedPlaces((state) => state.places);
   const input = useRef<TextInput>(null);
   const [requestedOpen, setOpen] = useState(false);
   // 지도에서 직접 대상을 누른 경우에도 검색을 접고 알림 선택 패널을 복원한다.
@@ -209,6 +216,14 @@ export function MobilitySearch({
     }
     onSearchSelect(place);
   }
+  /** 검색한 장소를 내 장소 화면으로 넘긴다. 이름과 좌표를 미리 채운다. */
+  function savePlace(place: Place) {
+    Keyboard.dismiss();
+    router.push({
+      pathname: '/place-edit',
+      params: { latitude: String(place.latitude), longitude: String(place.longitude), name: place.name.replace(/\[.*?\]/g, '').trim() },
+    });
+  }
   function choose(place: Place) {
     if (alertTransport) {
       selectResult(place);
@@ -270,6 +285,10 @@ export function MobilitySearch({
             setMapResults(true);
             selectResult(place);
           }}
+          header={onSavedPlace && !alertTransport ? (
+            <SavedPlaceChips places={savedPlaces} onOpen={(place) => { closeSearch(); onSavedPlace(place); }} />
+          ) : undefined}
+          onSave={onSavedPlace && !alertTransport && savedPlaces.length < MAX_PLACES ? savePlace : undefined}
           onClearHistory={() => {
             setRecent([]);
             void savePlaceHistory([]).catch(() => console.warn('최근 장소 삭제 실패'));
@@ -344,6 +363,7 @@ export function MobilitySearch({
           onSubway={() => {
             onSubway(placeDetail.name, placeDetail.subwayLineName);
           }}
+          onSave={onSavedPlace && savedPlaces.length < MAX_PLACES ? () => savePlace(placeDetail) : undefined}
         />
       ) : null}
     </>

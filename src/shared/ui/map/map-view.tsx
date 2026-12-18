@@ -5,8 +5,9 @@ import {
   NaverMapPolylineOverlay,
   type NaverMapViewRef,
 } from '@mj-studio/react-native-naver-map';
-import { forwardRef, memo, useImperativeHandle, useRef, useState } from 'react';
-import { Image, Keyboard, type ViewProps } from 'react-native';
+import { forwardRef, memo, useImperativeHandle, useRef, useState, type ComponentProps } from 'react';
+import { Image, Keyboard, StyleSheet, View, type ImageSourcePropType, type ViewProps } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import type { MapSymbol, Point } from '@/shared/types/geo';
 import { useAppStore } from '@/shared/model/app-store';
 
@@ -28,6 +29,9 @@ export type MapMarker = Point & {
   captionMinZoom?: number;
   /** 선과 마커 종류 사이의 표시 순서이며 값이 클수록 위에 표시한다. */
   globalZIndex?: number;
+  /** 내 장소처럼 이미지 대신 색 동그라미 안의 아이콘으로 그린다. */
+  /** glyph가 있으면 그 그림을, 없으면 SymbolView를 그린다. iOS 핀 그림에는 SymbolView가 찍히지 않는다. */
+  icon?: { name: ComponentProps<typeof SymbolView>['name']; color: string; glyph?: ImageSourcePropType };
 };
 /** 지도에 그릴 연속 좌표와 선 색상·두께. */
 export type MapLine = { id: string; points: Point[]; color: string; width: number };
@@ -47,7 +51,7 @@ type Props = ViewProps & {
   /** 카메라 패딩과 별개로 로고를 지도 내 보이는 공간에 배치하는 하단 간격이다. */
   logoBottomInset: number;
   onReady: () => void;
-  onCameraIdle: (value: { zoom: number; region: MapRegion; symbols: MapSymbol[] }) => void;
+  onCameraIdle: (value: { zoom: number; region: MapRegion; symbols: MapSymbol[]; center: Point }) => void;
   onMarkerPress: (id: string) => void;
   onSymbolPress: (symbol: Point & { caption: string; peers: Point[] }) => void;
 };
@@ -144,7 +148,7 @@ export const MapView = forwardRef<MapViewRef, Props>(function MapView(
         if (!symbolCaption && !peers.length) return;
         onSymbolPress({ latitude, longitude, caption: symbolCaption ?? '', peers });
       }}
-      onCameraIdle={({ zoom, region, visibleSymbols }) => {
+      onCameraIdle={({ zoom, region, visibleSymbols, latitude, longitude }) => {
         gestureActive.current = false;
         let symbols: MapSymbol[] = [];
         try {
@@ -164,7 +168,7 @@ export const MapView = forwardRef<MapViewRef, Props>(function MapView(
           console.warn('지도 심벌 좌표를 읽지 못했습니다.');
         }
         if (zoom !== undefined && region.latitudeDelta > 0 && region.longitudeDelta > 0) {
-          onCameraIdle({ zoom, region, symbols });
+          onCameraIdle({ zoom, region, symbols, center: { latitude, longitude } });
         }
       }}
       locationOverlay={{ isVisible: position !== null, position: position ?? undefined }}
@@ -195,6 +199,7 @@ const MapMarkerView = memo(function MapMarkerView({
   marker: MapMarker;
   onPress: (id: string) => void;
 }) {
+  if (marker.icon) return <IconMarker marker={marker as MapMarker & { icon: NonNullable<MapMarker['icon']> }} onPress={onPress} />;
   return (
     <NaverMapMarkerOverlay
       latitude={marker.latitude}
@@ -218,4 +223,62 @@ const MapMarkerView = memo(function MapMarkerView({
       onTap={() => { Keyboard.dismiss(); onPress(marker.id); }}
     />
   );
+});
+
+/**
+ * 색 동그라미 안 아이콘 핀. iOS는 핀 안의 보기를 그림으로 찍는데 아이콘 보기와 이미지는 찍히지 않는다.
+ * 그래서 동그라미 핀 위에 흰 아이콘 그림(glyph)만 담은 핀을 같은 자리에 겹쳐 올린다. glyph가 없는 Android는 핀 안에 아이콘을 직접 넣는다.
+ */
+function IconMarker({ marker, onPress }: { marker: MapMarker & { icon: NonNullable<MapMarker['icon']> }; onPress: (id: string) => void }) {
+  const tap = () => { Keyboard.dismiss(); onPress(marker.id); };
+  const glyph = marker.icon.glyph ? Image.resolveAssetSource(marker.icon.glyph).uri : null;
+  const zIndex = marker.globalZIndex ?? 150;
+  return (
+    <>
+      <NaverMapMarkerOverlay
+        latitude={marker.latitude}
+        longitude={marker.longitude}
+        width={ICON_MARKER}
+        height={ICON_MARKER}
+        anchor={{ x: 0.5, y: 0.5 }}
+        globalZIndex={zIndex}
+        isHideCollidedSymbols
+        isHideCollidedMarkers={false}
+        caption={{ text: marker.caption ?? '', minZoom: marker.captionMinZoom ?? 0, textSize: 12 }}
+        onTap={tap}
+      >
+        {/* 새 구조의 iOS는 collapsable=false여야 그려진다. 모양이 바뀌면 key로 다시 찍게 한다. */}
+        <View key={`${marker.icon.color}/${JSON.stringify(marker.icon.name)}/${glyph ?? ''}`} collapsable={false} style={[markerStyle.icon, { backgroundColor: marker.icon.color }]}>
+          {glyph ? null : <SymbolView name={marker.icon.name} size={18} tintColor="#FFFFFF" />}
+        </View>
+      </NaverMapMarkerOverlay>
+      {glyph ? (
+        <NaverMapMarkerOverlay
+          latitude={marker.latitude}
+          longitude={marker.longitude}
+          width={18}
+          height={18}
+          anchor={{ x: 0.5, y: 0.5 }}
+          globalZIndex={zIndex + 1}
+          isHideCollidedSymbols={false}
+          isHideCollidedMarkers={false}
+          image={{ httpUri: glyph, reuseIdentifier: glyph }}
+          onTap={tap}
+        />
+      ) : null}
+    </>
+  );
+}
+
+const ICON_MARKER = 36;
+const markerStyle = StyleSheet.create({
+  icon: {
+    width: ICON_MARKER,
+    height: ICON_MARKER,
+    borderRadius: ICON_MARKER / 2,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

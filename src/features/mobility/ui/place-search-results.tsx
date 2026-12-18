@@ -6,6 +6,8 @@ import { Keyboard, FlatList, Pressable, StyleSheet, Text, View } from 'react-nat
 import type { Place } from '../api/mobility';
 import { isBusStopPlace, matchesSearchFilter, type SearchResultFilter } from '../model/place-kind';
 import { mapUi } from '@/shared/ui/map-design-tokens';
+import { SymbolView } from 'expo-symbols';
+import type { ReactNode } from 'react';
 
 type Props = {
   top: number;
@@ -18,6 +20,10 @@ type Props = {
   onClearHistory: () => void;
   onChoose: (place: Place) => void;
   transitOnly?: boolean;
+  /** 검색 전에 최근 검색 위에 보일 내용(내 장소 줄). */
+  header?: ReactNode;
+  /** 있으면 장소 검색 결과마다 '내 장소로 저장' 버튼을 붙인다. */
+  onSave?: (place: Place) => void;
 };
 
 /** 결과 분류는 이미 받은 목록에서 수행한다. 탭을 바꿀 때 동일 검색 API를 다시 호출하지 않는다. */
@@ -32,6 +38,8 @@ export function PlaceSearchResults({
   onClearHistory,
   onChoose,
   transitOnly = false,
+  header,
+  onSave,
 }: Props) {
   /** 동일 검색 결과에 적용할 화면 분류다. 서버 응답을 상태에 복사하지 않는다. */
   const [filter, setFilter] = useState<SearchResultFilter>('all');
@@ -82,6 +90,8 @@ export function PlaceSearchResults({
           ))}
         </View>
       ) : (
+        <>
+        {query.length < 2 ? header : null}
         <View style={styles.historyHeading}>
           <Text style={styles.historyTitle}>{query.length >= 2 ? '검색 결과' : '최근 검색'}</Text>
           {query.length < 2 ? (
@@ -95,6 +105,7 @@ export function PlaceSearchResults({
             </Pressable>
           ) : null}
         </View>
+        </>
       )}
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>
@@ -109,7 +120,7 @@ export function PlaceSearchResults({
         keyExtractor={(place) => place.id}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        renderItem={({ item }) => <PlaceSearchRow place={item} onChoose={onChoose} />}
+        renderItem={({ item }) => <PlaceSearchRow place={item} onChoose={onChoose} onSave={query.length >= 2 ? onSave : undefined} />}
         ListEmptyComponent={
           fetching && query.length >= 2 ? (
             <ListSkeleton rows={5} inset={16} />
@@ -123,7 +134,7 @@ export function PlaceSearchResults({
 }
 
 /** 최근 기록과 검색 결과에 같은 장소 분류 아이콘을 표시한다. */
-function PlaceSearchRow({ place, onChoose }: { place: Place; onChoose: (place: Place) => void }) {
+function PlaceSearchRow({ place, onChoose, onSave }: { place: Place; onChoose: (place: Place) => void; onSave?: (place: Place) => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -145,6 +156,17 @@ function PlaceSearchRow({ place, onChoose }: { place: Place; onChoose: (place: P
             ? `${(place.distanceMeters / 1000).toFixed(1)}km`
             : `${Math.round(place.distanceMeters)}m`}
         </Text>
+      ) : null}
+      {onSave ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${place.name.replace(/\[.*?\]/g, '')} 내 장소로 저장`}
+          onPress={() => onSave(place)}
+          hitSlop={4}
+          style={({ pressed }) => [styles.save, pressed && styles.savePressed]}
+        >
+          <SymbolView name={{ ios: 'plus', android: 'add' }} size={18} weight="semibold" tintColor={mapUi.blue} />
+        </Pressable>
       ) : null}
     </Pressable>
   );
@@ -206,5 +228,7 @@ const styles = StyleSheet.create({
   error: { padding: 16, color: mapUi.blue },
   loading: { padding: 12 },
   pressed: { backgroundColor: mapUi.separator, transform: [] },
+  save: { width: 44, height: 44, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: mapUi.blueSurface },
+  savePressed: { opacity: 0.6 },
   empty: { padding: 24, textAlign: 'center', color: mapUi.secondaryText },
 });
