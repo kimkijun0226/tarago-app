@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
-import { apiTarget, audit, clearFavorites } from './audit.mjs';
+import { apiTarget, audit, clearFavorites, clearLocal } from './audit.mjs';
 
 const UPSTREAM = 'https://api.tarago.cloud';
 const PORT = 4010;
@@ -19,7 +19,9 @@ const seed = () => ({
     // 예전에 저장한 자정을 넘는 알림도 열고 고칠 수 있어야 한다.
     { ...base, id: id(3), routeId: 'GGB204000181', stationSeq: 15, busNumber: '375', days: [1, 3, 5], startTime: '23:00', endTime: '02:00', enabled: false },
   ],
-  subway: [{ id: id(4), stationName: '온수', lineId: '1007', lineName: '7호선', direction: '상행', nextStationName: '천왕', days: [1, 2, 3, 4, 5], startTime: '08:00', endTime: '20:00', thresholdMinutes: 10, notificationStages: [10, 5, 3, 2, 1, 0], enabled: true, scheduledEnabled: true, proximityEnabled: true, radius: 200, latitude: 37.492, longitude: 126.8235 }],
+  subway: [{ id: id(4), stationName: '온수', lineId: '1007', lineName: '7호선', direction: '상행', nextStationName: '천왕', days: [1, 2, 3, 4, 5], startTime: '08:00', endTime: '20:00', thresholdMinutes: 10, notificationStages: [10, 5, 3, 2, 1, 0], enabled: true, scheduledEnabled: true, proximityEnabled: true, radius: 200, latitude: 37.492, longitude: 126.8235 },
+    // 급행이 다니는 노선. 일반·급행을 함께 또는 하나만 고르는 시험에 쓴다.
+    { id: id(5), stationName: '서울', lineId: '1001', lineName: '1호선', direction: '하행', days: [1, 2, 3, 4, 5], startTime: '07:00', endTime: '09:00', thresholdMinutes: 10, notificationStages: [10, 5], enabled: false, scheduledEnabled: true, proximityEnabled: false }],
 });
 let state = seed();
 let saves = [];
@@ -56,6 +58,7 @@ http.createServer(async (request, response) => {
     if (path === '/__qa/reset') { state = url.searchParams.has('empty') ? { bus: [], subway: [] } : seed(); saves = []; return send({}); }
     if (path === '/__qa/target') return send({ target: await apiTarget() });
     if (path === '/__qa/clear-favorites') return send({ removed: await clearFavorites() });
+    if (path === '/__qa/clear-local') return send({ result: await clearLocal() });
     if (path === '/__qa/saves') return send({ count: saves.length, last: saves.at(-1) ?? null });
     if (path === '/__qa/report') { const out = { audits, misses }; audits = []; misses = []; return send(out); }
     if (path === '/__qa/audit') {

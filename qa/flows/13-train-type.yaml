@@ -1,0 +1,31 @@
+appId: com.anonymous.tarago
+---
+# 급행이 다니는 노선에서는 일반·급행을 함께 고를 수 있고, 하나만 고르면 그 종류만 받는다.
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "지하철"
+- extendedWaitUntil:
+    visible: "1호선 서울역.*"
+    timeout: 15000
+- tapOn: "1호선 서울역.* 알림.*"
+- tapOn: "1호선 서울역.*수정"
+- extendedWaitUntil:
+    visible: "무엇을 바꿀까요\\?"
+    timeout: 15000
+- tapOn: "열차 .*, 바꾸기"
+- extendedWaitUntil:
+    visible: "급행 열차"
+    timeout: 20000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 13-train }
+- tapOn: "급행 열차"
+- tapOn: "일반 · .* 선택"
+- extendedWaitUntil:
+    visible: "열차 일반만.*, 바꾸기"
+    timeout: 15000
+- runFlow:
+    file: _save.yaml
+    env:
+      EXPECT: '{"method":"PUT","transport":"subway","localOnly":true,"expressOnly":null}'

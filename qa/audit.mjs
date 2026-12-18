@@ -86,6 +86,38 @@ export const clearFavorites = () => evaluate(`(() => {
   return 'store not found';
 })()`);
 
+/** 이전 실행이 이 기기에 남긴 알림 이름과 내 장소를 지운다. 이름이 남으면 다른 시나리오의 버튼 이름이 바뀐다. */
+export async function clearLocal() {
+  // 앱의 Promise는 개발 연결의 awaitPromise로 기다릴 수 없어, 결과를 전역에 남기고 확인한다.
+  const started = await evaluate(`(() => {
+    let names, places;
+    for (const [, module] of __r.getModules()) {
+      if (!module.isInitialized) continue;
+      names = names || module.publicModule.exports?.useAlertNames;
+      places = places || module.publicModule.exports?.useSavedPlaces;
+    }
+    if (!names || !places) return 'store not found';
+    globalThis.__qaLocal = 'pending';
+    (async () => {
+      await names.getState().initialize();
+      await places.getState().initialize();
+      for (const key of Object.keys(names.getState().names)) {
+        const [transport, id] = key.split(':');
+        await names.getState().setName(transport, id, undefined);
+      }
+      for (const place of places.getState().places) await places.getState().remove(place.id);
+    })().then(() => { globalThis.__qaLocal = 'ok'; }, (error) => { globalThis.__qaLocal = String(error); });
+    return 'started';
+  })()`);
+  if (started !== 'started') return started;
+  for (let wait = 0; wait < 50; wait++) {
+    const state = await evaluate('globalThis.__qaLocal');
+    if (state !== 'pending') return state;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return 'timeout';
+}
+
 /** 앱이 실제로 쓰는 서버 주소. 운영이면 시나리오가 저장하기 전에 멈춘다. */
 export const apiTarget = () => evaluate(`(() => {
   for (const [, module] of __r.getModules()) {
@@ -109,7 +141,9 @@ export async function audit(scope) {
     if (item.isText && style.fontSize && !FONT_SIZES.includes(style.fontSize)) issues.add(`글자 크기 ${style.fontSize}: ${name(item)}`);
     for (const key of ['gap', 'padding', 'paddingHorizontal', 'paddingVertical'])
       if (typeof style[key] === 'number' && !SPACES.includes(style[key])) issues.add(`${key} ${style[key]}: ${name(item)}`);
-    if (typeof style.radius === 'number' && !RADII.includes(style.radius) && style.radius < 100 && item.role !== 'switch') issues.add(`모서리 ${style.radius}: ${name(item)}`);
+    // 완전한 원(지름의 절반)은 디자인 기준에서 원형을 유지하는 요소라 제외한다.
+    const circle = item.box && Math.abs(style.radius - Math.min(item.box.w, item.box.h) / 2) < 1;
+    if (typeof style.radius === 'number' && !RADII.includes(style.radius) && style.radius < 100 && item.role !== 'switch' && !circle) issues.add(`모서리 ${style.radius}: ${name(item)}`);
     if (!box || !box.w || !box.h) continue;
     if (box.x < -1 || box.x + box.w > screen.w + 1) issues.add(`화면 밖으로 나감 x=${Math.round(box.x)} w=${Math.round(box.w)}: ${name(item)}`);
     if (['button', 'checkbox', 'switch', 'radio'].includes(item.role)) {

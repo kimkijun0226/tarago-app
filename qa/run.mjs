@@ -20,14 +20,18 @@ const device = process.env.QA_DEVICE ?? JSON.parse(execFileSync('xcrun', ['simct
 const udid = typeof device === 'string' ? device : Object.values(device).flat()[0]?.udid;
 const flows = readdirSync(`${here}flows`).filter((file) => /^\d/.test(file) && (!only.length || only.some((name) => file.includes(name)))).sort();
 const { PNG } = createRequire(import.meta.url)('pngjs');
-/** 상태 표시줄과 화면 맨 아래가 흰 화면과 이어지는지 실제 픽셀로 본다. 카드 색(247)까지는 허용한다. 지도 화면은 제외한다. */
-const MAP = /stop|station|-bus$|line|01-bus|03-direction|10-map/;
+/** 상태 표시줄과 화면 맨 아래가 그 화면의 바탕(왼쪽 가운데 여백)과 같은 색인지 실제 픽셀로 본다. 지도 화면은 제외한다. */
+const MAP = /stop|station|-bus$|line|01-bus|03-direction|-map$|12-pick/;
 const strips = (file) => {
   const image = PNG.sync.read(readFileSync(file));
-  return [[0.3, 0.004, '위'], [0.3, 0.02, '위'], [0.02, 0.5, '가운데'], [0.04, 0.995, '아래'], [0.5, 0.998, '아래']].flatMap(([x, y, where]) => {
-    const at = (Math.floor(y * image.height) * image.width + Math.floor(x * image.width)) * 4;
-    const color = [...image.data.subarray(at, at + 3)];
-    return color.every((value) => value >= 247) ? [] : [`${where} 배경이 흰색이 아님 rgb(${color})`];
+  const at = (x, y) => {
+    const index = (Math.floor(y * image.height) * image.width + Math.floor(x * image.width)) * 4;
+    return [...image.data.subarray(index, index + 3)];
+  };
+  const base = at(0.02, 0.5);
+  return [[0.3, 0.004, '위'], [0.3, 0.02, '위'], [0.04, 0.995, '아래'], [0.5, 0.998, '아래']].flatMap(([x, y, where]) => {
+    const color = at(x, y);
+    return color.every((value, index) => Math.abs(value - base[index]) <= 3) ? [] : [`${where} 띠 rgb(${color}), 바탕 rgb(${base})`];
   });
 };
 const report = async () => (await fetch('http://localhost:4010/__qa/report')).json();
@@ -80,7 +84,7 @@ for (let round = 1; round <= loop; round++) {
     for (const entry of existsSync(join(out, 'raw')) ? readdirSync(join(out, 'raw'), { recursive: true }) : [])
       if (/takeScreenshot.*\.png$/.test(entry)) cpSync(join(out, 'raw', entry), join(out, entry.split('/').pop()));
     const { audits, misses } = await report();
-    for (const item of audits) if (!MAP.test(item.name) && !item.name.includes('custom') && existsSync(join(out, `${item.name}.png`))) item.issues.push(...strips(join(out, `${item.name}.png`)));
+    for (const item of audits) if (!MAP.test(item.name) && !/custom|keyboard/.test(item.name) && existsSync(join(out, `${item.name}.png`))) item.issues.push(...strips(join(out, `${item.name}.png`)));
     const design = audits.flatMap(({ name, issues }) => issues.map((issue) => `${name}: ${issue}`));
     const failure = run.status === 0 ? null : run.stdout.split('\n').filter((line) => /FAILED|Error|not found|is not|false/.test(line)).slice(0, 4).join(' | ') || `원인 불명: ${(run.stderr || run.stdout || String(run.error)).trim().slice(-300)}`;
     if (failure) spawnSync('xcrun', ['simctl', 'io', udid, 'screenshot', join(out, `FAIL-${flow}.png`)]);

@@ -1,0 +1,50 @@
+appId: com.anonymous.tarago
+---
+# 지도에서 위치를 골라 내 장소를 저장하면 검색창 아래 줄과 지도에 보인다. 끝나면 지워 다음 실행에 남기지 않는다.
+# 지도 화면은 Maestro가 접근성 목록을 읽지 못하므로 지도 위 버튼은 위치로 누르고 화면으로 확인한다.
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- extendedWaitUntil:
+    visible: "390 판교역남편.*"
+    timeout: 30000
+- tapOn: "지도"
+- waitForAnimationToEnd:
+    timeout: 5000
+# 검색창 바로 아래 '집·회사 추가'
+- tapOn:
+    point: "18%,18%"
+- waitForAnimationToEnd
+- takeScreenshot: report/12-pick
+# 내 위치 점과 겹치지 않게 지도를 조금 옮긴다.
+- swipe:
+    start: "50%,60%"
+    end: "25%,45%"
+    duration: 600
+- waitForAnimationToEnd
+# 화면 아래 '이 위치로 정하기'
+- tapOn:
+    point: "50%,94%"
+- extendedWaitUntil:
+    visible: "회사\\(으\\)로 정하기"
+    timeout: 15000
+- tapOn: "회사\\(으\\)로 정하기"
+- tapOn: "카페 아이콘"
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: PlaceEditScreen, NAME: 12-edit }
+- tapOn: "장소 저장"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: report/12-map
+# 줄의 첫 칸(방금 저장한 회사)을 길게 눌러 고치는 화면에서 지운다.
+- longPressOn:
+    point: "14%,18%"
+- extendedWaitUntil:
+    visible: "내 장소 고치기"
+    timeout: 15000
+- tapOn: "장소 지우기"
+- tapOn: "지우기"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: report/12-removed

@@ -12,4 +12,5 @@ appId: com.anonymous.tarago
     visible: "알림"
     timeout: 60000
 - runScript: ../guard.js
+- runScript: ../local.js
 - tapOn: "${TAB}"

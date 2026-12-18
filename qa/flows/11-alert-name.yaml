@@ -1,0 +1,40 @@
+appId: com.anonymous.tarago
+---
+# 알림에 이름을 붙이면 목록 첫 줄에 이름이, 둘째 줄에 노선·정류소가 보인다. 서버에는 이름을 보내지 않는다.
+- runFlow:
+    file: _open.yaml
+    env: { TAB: 알림 }
+- tapOn: "390 판교역남편 예약 알림"
+- tapOn: "390 판교역남편 예약 알림 수정"
+- extendedWaitUntil:
+    visible: "이름 390 판교역남편, 바꾸기"
+    timeout: 15000
+- tapOn: "이름 390 판교역남편, 바꾸기"
+- extendedWaitUntil:
+    visible: "어떤 이름으로 부를까요\\?"
+    timeout: 15000
+- tapOn: "알림 이름"
+- inputText: "회사 가는 길"
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: AlertSetupFlow, NAME: 11-name-keyboard }
+- tapOn: "'회사 가는 길'\\(으\\)로 정하기"
+- extendedWaitUntil:
+    visible: "이름 회사 가는 길, 바꾸기"
+    timeout: 15000
+- runFlow:
+    file: _save.yaml
+    env:
+      EXPECT: '{"method":"PUT","name":null,"startTime":"07:00"}'
+- extendedWaitUntil:
+    visible: "회사 가는 길 예약 알림"
+    timeout: 15000
+- runFlow:
+    file: _check.yaml
+    env: { SCOPE: BusAlertsPanel, NAME: 11-list }
+# 지도에서 보기는 알림의 정류소를 지도에서 연다. 고친 카드는 펼친 채로 돌아온다.
+- tapOn: "회사 가는 길 지도에서 보기"
+# 지도 화면은 접근성 목록을 읽을 수 없어 화면으로 확인한다.
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: report/11-map
