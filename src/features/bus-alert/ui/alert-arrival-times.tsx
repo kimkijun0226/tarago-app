@@ -148,7 +148,7 @@ function ActiveAlertArrivalTimes(props: Props & { active: boolean }) {
       .sort((a, b) => (a.etaSeconds ?? 0) - (b.etaSeconds ?? 0))
       .filter((train, index, rows) => !train.trainId || rows.findIndex((row) => row.trainId === train.trainId) === index)
       .slice(0, 2);
-    notes = next.map((train) => train.destination ? `${train.destination.replace(/행$/, '')}행` : undefined);
+    notes = next.map((train) => train.destination ? `${train.destination.replace(/행$/, '')}행${isExpressTrain(train) ? '(급)' : ''}` : undefined);
     times = next.map((train) => {
         const elapsed = scheduled.includes(train) ? 0 : Math.max(0, now - fetched) / 1000;
         const prefix = train.etaSource === 'estimated' ? '예상 ' : '';

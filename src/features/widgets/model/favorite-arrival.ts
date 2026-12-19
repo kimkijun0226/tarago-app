@@ -171,7 +171,7 @@ export function buildFavoriteArrival(
       )) time = '운행 종료';
     }
     if (first) {
-      direction = `${item.directionLabel} · ${first.destination.replace(/행$/, '')}행`;
+      direction = `${item.directionLabel} · ${first.destination.replace(/행$/, '')}행${isExpressTrain(first) ? '(급)' : ''}`;
       const fetchedAt = fallback.includes(first) ? now : liveFetchedAt;
       if (!Number.isFinite(fetchedAt) || now - fetchedAt >= 90_000) time = '—';
       else if (first.arrivalMessage === '곧 출발') time = '곧 출발';
