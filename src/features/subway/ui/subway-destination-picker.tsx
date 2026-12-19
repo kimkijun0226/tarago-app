@@ -31,7 +31,6 @@ export function SubwayDirectionChoices({ options, value, disabled, onSelect }: {
       <ChoiceCard
         key={option.key}
         label={option.title.replace(' · 전체', '')}
-        description={option.direction}
         selected={option.direction === value}
         disabled={disabled}
         onPress={() => onSelect({
@@ -99,7 +98,7 @@ export function SubwayTrainPage({ eyebrow, status, options, direction, value, ex
   return (
     <SetupPage
       eyebrow={eyebrow}
-      title="어떤 열차를 볼까요?"
+      title="어떤 열차를 탈까요?"
       footer={mode === 'custom' ? (
         <BottomBar>
           <Button
@@ -116,21 +115,19 @@ export function SubwayTrainPage({ eyebrow, status, options, direction, value, ex
     >
       <ChoiceCard
         label="모든 열차"
-        description={showTypes ? '급행과 일반 열차 모두' : '이 방면으로 가는 열차 모두'}
         selected={mode === 'all'}
         disabled={disabled}
         onPress={() => choose('all')}
       />
       {showTypes ? (
-        <ChoiceCard label="급행만" description="급행 열차만 알려드려요" selected={mode === 'express'} disabled={disabled} onPress={() => choose('express')} />
+        <ChoiceCard label="급행만" selected={mode === 'express'} disabled={disabled} onPress={() => choose('express')} />
       ) : null}
       {showTypes ? (
-        <ChoiceCard label="일반만" description="일반 열차만 알려드려요" selected={mode === 'local'} disabled={disabled} onPress={() => choose('local')} />
+        <ChoiceCard label="일반만" selected={mode === 'local'} disabled={disabled} onPress={() => choose('local')} />
       ) : null}
       {showCustom ? (
         <ChoiceCard
-          label="원하는 행만"
-          description="행선지와 열차 종류를 직접 골라요"
+          label="행선지 고르기"
           selected={mode === 'custom'}
           disabled={disabled}
           onPress={() => setMode('custom')}

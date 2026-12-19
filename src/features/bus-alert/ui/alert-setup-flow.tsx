@@ -11,7 +11,8 @@ import { describeDays } from '../model/alert-conditions';
 import { WEEKDAYS, WEEKDAY_ORDER } from '../model/alert-form';
 import { readStages, stagesFor } from '../model/alert-stages';
 import type { VoiceProfile } from '../model/notification-voice';
-import { AlertTimeGrid } from './alert-time-grid';
+import { AlertTimeRange } from './alert-time-grid';
+import { NotificationPreview } from './notification-preview';
 import { ALERT_NAME_MAX } from '@/shared/model/alert-names';
 import { AlertVoiceChoices, voiceName } from './alert-voice-choices';
 
@@ -59,9 +60,9 @@ export type AlertFlowProps = {
 
 const REVIEW = 'review';
 const DAY_PRESETS = [
-  { label: '평일', description: '월요일부터 금요일까지', days: [1, 2, 3, 4, 5] },
-  { label: '주말', description: '토요일과 일요일', days: [0, 6] },
-  { label: '매일', description: '일주일 내내', days: [0, 1, 2, 3, 4, 5, 6] },
+  { label: '평일', days: [1, 2, 3, 4, 5] },
+  { label: '주말', days: [0, 6] },
+  { label: '매일', days: [0, 1, 2, 3, 4, 5, 6] },
 ];
 const sameDays = (a: number[], b: number[]) => [...a].sort().join() === [...b].sort().join();
 
@@ -85,8 +86,11 @@ export function AlertSetupFlow({
   backRef,
   onFirstPage,
   swipeToClose = false,
+  heading,
 }: AlertFlowProps & {
   transport: 'bus' | 'subway';
+  /** 미리보기에 쓰는 지하철 행선지(예: 신사행). */
+  heading?: string;
   /** 지금 설정하는 노선과 장소. */
   target: string;
   /** '유한대학교 정류장'처럼 부르는 이름. */
@@ -157,36 +161,19 @@ export function AlertSetupFlow({
     },
     ...(scheduled ? [
       {
-        key: 'start',
-        label: '시작 시간',
-        value: settings.startTime,
+        key: 'time',
+        label: '시간',
+        value: `${settings.startTime} ~ ${settings.endTime}`,
         icon: { ios: 'clock', android: 'schedule' },
         page: ({ eyebrow, answered: done, answer }) => (
-          <AlertTimeGrid
+          <AlertTimeRange
             eyebrow={eyebrow}
-            value={done ? settings.startTime : undefined}
+            start={settings.startTime}
+            end={settings.endTime}
+            answered={done}
             disabled={busy}
-            onSelect={(startTime) => {
-              // 종료 시간은 같은 날 안에서 시작보다 늦어야 한다.
-              onChange({ startTime, endTime: settings.endTime > startTime ? settings.endTime : '23:59' });
-              answer();
-            }}
-          />
-        ),
-      },
-      {
-        key: 'end',
-        label: '종료 시간',
-        value: settings.endTime,
-        icon: { ios: 'clock.badge.checkmark', android: 'update' },
-        page: ({ eyebrow, answered: done, answer }) => (
-          <AlertTimeGrid
-            eyebrow={eyebrow}
-            value={done ? settings.endTime : undefined}
-            after={settings.startTime}
-            disabled={busy}
-            onSelect={(endTime) => {
-              onChange({ endTime });
+            onSelect={(startTime, endTime) => {
+              onChange({ startTime, endTime });
               answer();
             }}
           />
@@ -222,7 +209,6 @@ export function AlertSetupFlow({
               <ChoiceCard
                 key={n}
                 label={n ? `${n}분마다` : '한 번만'}
-                description={n ? `도착까지 ${stagesFor(minutes, n, false).length}번 알려드려요` : `${minutes}분 전에 한 번 알려드려요`}
                 selected={done && !stages.custom && stages.interval === n}
                 disabled={busy}
                 onPress={() => {
@@ -240,12 +226,11 @@ export function AlertSetupFlow({
         value: stages.urgent ? '1분마다' : '안 함',
         icon: { ios: 'bell.and.waves.left.and.right', android: 'notifications_active' },
         page: ({ eyebrow, answered: done, answer }) => (
-          <SetupPage eyebrow={eyebrow} title="도착 직전에는 더 자주 알려드릴까요?">
+          <SetupPage eyebrow={eyebrow} title={`도착 ${Math.min(5, minutes)}분 전부터는 1분마다 알려드릴까요?`}>
             {[true, false].map((urgent) => (
               <ChoiceCard
                 key={String(urgent)}
-                label={urgent ? '1분마다 알려주세요' : '괜찮아요'}
-                description={urgent ? `${Math.min(5, minutes)}분 전부터 곧 도착할 때까지` : '앞에서 고른 대로만 알려드려요'}
+                label={urgent ? '네' : '아니요'}
                 selected={done && !stages.custom && stages.urgent === urgent}
                 disabled={busy}
                 onPress={() => {
@@ -270,7 +255,6 @@ export function AlertSetupFlow({
               <ChoiceCard
                 key={radius}
                 label={`${radius}m 안`}
-                description={`걸어서 ${Math.ceil(radius / 67)}분쯤 걸려요`}
                 selected={done && (settings.radius ?? 200) === radius}
                 disabled={busy}
                 onPress={() => {
@@ -311,7 +295,7 @@ export function AlertSetupFlow({
       value: voice ? voiceName(voice) : '안 함',
       icon: { ios: 'speaker.wave.2', android: 'volume_up' },
       page: ({ eyebrow, answered: done, answer }) => (
-        <SetupPage eyebrow={eyebrow} title="목소리로도 읽어드릴까요?">
+        <SetupPage eyebrow={eyebrow} title="어떤 목소리로 읽어드릴까요?">
           <AlertVoiceChoices
             value={done ? voice : undefined}
             busNumber={transport === 'bus' ? target.split('번')[0] : undefined}
@@ -334,8 +318,7 @@ export function AlertSetupFlow({
           {[true, false].map((show) => (
             <ChoiceCard
               key={String(show)}
-              label={show ? '보여주세요' : '괜찮아요'}
-              description={show ? '번호판 뒤 4자리를 함께 알려드려요' : undefined}
+              label={show ? '네' : '아니요'}
               selected={done && Boolean(settings.showVehicleNumber) === show}
               disabled={busy}
               onPress={() => {
@@ -403,6 +386,19 @@ export function AlertSetupFlow({
     ] satisfies SentencePart[]] : []),
   ];
 
+  // 서버가 보내는 알림 문구 형식(제목: '390번 버스 · 판교역남편' / '신분당선 · 판교역')을 따른다.
+  const previewTitle = transport === 'bus'
+    ? target.replace('번 · ', '번 버스 · ')
+    : target.split(' · ').reverse().join(' · ');
+  const soon = Number.isFinite(minutes) && minutes > 0 ? minutes : 10;
+  const previewLines = transport === 'bus'
+    ? [
+        `${soon}분 후(3개 전)${settings.showVehicleNumber !== false ? ' 7612' : ''}`,
+        `${soon + 9}분 후`,
+        ...(scheduled && stages.interval && minutes > 5 ? [`${stages.interval}분마다 안내 · 10분 이내 단계별 알림`] : []),
+      ]
+    : [`${heading ?? '열차'} ${soon}분 후`, `${heading ?? '열차'} ${soon + 7}분 후`];
+
   return (
     <View style={s.flow}>
       <SetupHeader
@@ -418,13 +414,13 @@ export function AlertSetupFlow({
           <IconButton name={{ ios: 'trash', android: 'delete_outline' }} label="알림 삭제" color={tone.danger} disabled={busy} onPress={onDelete} />
         ) : undefined}
       />
+      <NotificationPreview title={previewTitle} lines={previewLines} />
       <SetupPager pageKey={current} index={index} onBack={busy || (first && !swipeToClose) ? undefined : () => { if (!goBack()) onClose(); }}>
         {(key) => {
           const question = questions.find((item) => item.key === key);
           if (question) {
-            const at = steps.indexOf(key);
             return question.page({
-              eyebrow: at < 0 || fromCard || saved || current === REVIEW ? question.label : `${at + 1} / ${steps.length}  ${question.label}`,
+              eyebrow: '',
               answered: saved || Boolean(answered[key]),
               answer: () => {
                 setAnswered((value) => ({ ...value, [key]: true }));
@@ -436,7 +432,6 @@ export function AlertSetupFlow({
           return (
             <SetupPage
               title={saved ? '무엇을 바꿀까요?' : '이대로 알려드릴까요?'}
-              description="카드를 누르면 바로 바꿀 수 있어요."
               footer={
                 <BottomBar>
                   <Button title={saved ? '변경 사항 저장' : '알림 저장'} busy={busy} onPress={onSave} />
@@ -488,11 +483,7 @@ function NamePage({ eyebrow, value, placeholder, disabled, onSelect }: {
   const [text, setText] = useState(value);
   const name = text.trim();
   return (
-    <SetupPage
-      eyebrow={eyebrow}
-      title="어떤 이름으로 부를까요?"
-      description="알림 목록에 이 이름으로 보여요. 비워 두면 기본 이름을 써요."
-    >
+    <SetupPage eyebrow={eyebrow} title="어떤 이름으로 부를까요?">
       <TextInput
         accessibilityLabel="알림 이름"
         value={text}
@@ -513,7 +504,6 @@ function NamePage({ eyebrow, value, placeholder, disabled, onSelect }: {
         onPress={() => onSelect(name)}
         style={s.nameButton}
       />
-      <Text style={type.body}>추천 이름</Text>
       <ChoiceGrid columns={2}>
         {NAME_SUGGESTIONS.map((label) => (
           <ChoiceTile key={label} label={label} selected={value === label} disabled={disabled} onPress={() => onSelect(label)} />
@@ -552,7 +542,6 @@ function DaysPage({ eyebrow, answered, answer, days, disabled, onSelect }: Param
         <ChoiceCard
           key={item.label}
           label={item.label}
-          description={item.description}
           selected={!picked.length && preset === item}
           disabled={disabled}
           onPress={() => {
@@ -563,7 +552,6 @@ function DaysPage({ eyebrow, answered, answer, days, disabled, onSelect }: Param
         />
       ))}
       <View style={s.section}>
-        <Text style={type.body}>하나씩 고르기</Text>
         <ChoiceGrid columns={7}>
           {WEEKDAY_ORDER.map((day) => (
             <ChoiceTile
@@ -610,7 +598,6 @@ function LeadPage({ eyebrow, title, minutes, disabled, onSelect }: {
         ))}
       </ChoiceGrid>
       <View style={[s.section, s.custom]}>
-        <Text style={[type.body, s.labelText]}>다른 시간</Text>
         <TextInput
           accessibilityLabel="알림 시작, 1분에서 60분 전"
           value={text}

@@ -95,6 +95,7 @@ export function SubwayAlertEditor({ draft, setDraft, threshold, setThreshold, ..
     <AlertSetupFlow
       {...flow}
       transport="subway"
+      heading={draft.destinationNames?.[0] ? draft.destinationNames[0].replace(/행?$/, '행') : draft.direction}
       target={`${name} · ${draft.lineName ?? draft.lineId}`}
       place={name}
       defaultName={`${draft.lineName ?? draft.lineId} ${name}`}

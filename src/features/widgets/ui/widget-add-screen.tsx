@@ -41,7 +41,6 @@ export function WidgetAddScreen() {
           <ChoiceCard
             key={transport}
             label={transport === 'bus' ? '버스' : '지하철'}
-            description={transport === 'bus' ? '정류소와 버스를 골라요' : '역과 방면을 골라요'}
             disabled={disabled}
             onPress={() => begin(transport)}
             left={<VehicleDot transport={transport} color={tone.accent} />}

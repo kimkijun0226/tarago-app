@@ -11,13 +11,13 @@ import { showAlertError } from '../model/alert-error-dialog';
 import { ensureProximityPermission } from '../model/alert-runtime';
 
 type Transport = 'bus' | 'subway';
-const TRANSPORTS: { transport: Transport; label: string; description: string }[] = [
-  { transport: 'bus', label: '버스 알림', description: '정류소에 오는 버스를 알려드려요' },
-  { transport: 'subway', label: '지하철 알림', description: '역에 오는 열차를 알려드려요' },
+const TRANSPORTS: { transport: Transport; label: string }[] = [
+  { transport: 'bus', label: '버스' },
+  { transport: 'subway', label: '지하철' },
 ];
-const KINDS: { kind: AlertKind; label: string; description: (transport: Transport) => string }[] = [
-  { kind: 'location', label: '위치 알림', description: (transport) => `${transport === 'bus' ? '정류소' : '역'} 근처에 가면 알려드려요` },
-  { kind: 'time', label: '시간 알림', description: (transport) => `정한 시간에 ${transport === 'bus' ? '버스' : '열차'} 도착을 알려드려요` },
+const KINDS: { kind: AlertKind; label: (transport: Transport) => string }[] = [
+  { kind: 'time', label: () => '정한 시간에' },
+  { kind: 'location', label: (transport) => `${transport === 'bus' ? '정류소' : '역'} 근처에 가면` },
 ];
 
 const newRequestId = () => String(Date.now());
@@ -53,12 +53,11 @@ export function AlertKindSelector({ disabled, transport, onTransport, onChange }
   };
   if (!transport) {
     return (
-      <SetupPage title="어떤 알림을 만들까요?">
+      <SetupPage title="무엇을 타나요?">
         {TRANSPORTS.map((item) => (
           <ChoiceCard
             key={item.transport}
             label={item.label}
-            description={item.description}
             disabled={disabled}
             left={<VehicleDot transport={item.transport} color={tone.accent} />}
             onPress={() => onTransport(item.transport)}
@@ -69,18 +68,20 @@ export function AlertKindSelector({ disabled, transport, onTransport, onChange }
   }
   return (
     <SetupPage title="언제 알려드릴까요?">
-      {KINDS.map(({ kind, label, description }) => (
+      {KINDS.map(({ kind, label: text }) => {
+        const label = text(transport);
+        return (
         <ChoiceCard
           key={kind}
           label={label}
-          description={description(transport)}
-          accessibilityLabel={`${transport === 'bus' ? '버스' : '지하철'} ${label} 설정하기`}
+          accessibilityLabel={`${label} 알리는 ${transport === 'bus' ? '버스' : '지하철'} 알림 만들기`}
           disabled={disabled || preparing !== null}
           left={<AlertIcon transport={transport} kinds={[kind]} color={tone.accent} />}
           right={preparing === label ? <ActivityIndicator color={tone.accent} /> : undefined}
           onPress={() => void begin(transport, kind, label)}
         />
-      ))}
+        );
+      })}
     </SetupPage>
   );
 }

@@ -182,8 +182,7 @@ export function AlertVoiceChoices({
   return (
     <>
       <ChoiceCard
-        label="음성 없이"
-        description="기본 알림음으로만 알려드려요"
+        label="읽지 않기"
         selected={value === null}
         disabled={disabled}
         onPress={() => onSelect(null)}
@@ -228,7 +227,7 @@ export function AlertVoiceChoices({
       {!supportsNotificationVoice ? (
         <Text style={type.body}>음성 알림은 새 앱 빌드에서 사용할 수 있어요.</Text>
       ) : catalog.isError || catalog.data?.available === false ? (
-        <Text style={type.body}>지금은 기본 여성 음성만 바로 쓸 수 있어요. 다른 목소리는 준비될 때까지 기본 알림음으로 알려드려요.</Text>
+        <Text style={type.body}>지금은 기본 여성 음성만 쓸 수 있어요.</Text>
       ) : null}
       {error && <Text style={type.body}>{error}</Text>}
     </>

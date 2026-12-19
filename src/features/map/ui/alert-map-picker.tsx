@@ -300,7 +300,7 @@ export function AlertMapPicker({
             );
           }
           return key.startsWith('bus') ? (
-            <SetupPage compact title="어느 정류소에서 타나요?" description="지도에서 누르거나 아래에서 골라주세요.">
+            <SetupPage compact title="어느 정류소에서 타나요?">
               {nearest(nearbyStops, position, 12).map(({ item, distance }) => {
                 const number = normalizeBusStopNumber(item.arsId);
                 return (
@@ -314,10 +314,10 @@ export function AlertMapPicker({
                   />
                 );
               })}
-              {!nearbyStops.length ? <Text style={type.body}>보이는 정류소가 없어요. 지도를 옮기거나 위에서 검색해주세요.</Text> : null}
+              {!nearbyStops.length ? <Text style={type.body}>보이는 정류소가 없어요.</Text> : null}
             </SetupPage>
           ) : (
-            <SetupPage compact title="어느 역에서 타나요?" description="지도에서 누르거나 아래에서 골라주세요.">
+            <SetupPage compact title="어느 역에서 타나요?">
               {nearbyStations.map(({ name, point: at, distance, lineNames }) => (
                 <ChoiceCard
                   key={name}
